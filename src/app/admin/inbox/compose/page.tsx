@@ -13,7 +13,7 @@ export default async function ComposePage() {
 
   return (
     <main className="min-h-screen bg-[#F7F4EF]">
-      <div className="mx-auto max-w-[900px] px-6 py-8">
+      <div className="mx-auto max-w-225 px-6 py-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-black/40">Funkful Admin</p>

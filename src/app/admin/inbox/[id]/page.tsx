@@ -185,7 +185,7 @@ export default async function AdminInboxMessagePage({
   return (
     <main className="min-h-screen bg-[#F7F4EF] text-[#111111]">
       <header className="border-b border-black/10 bg-[#FAF8F4]">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-5">
+        <div className="mx-auto flex max-w-360 items-center justify-between px-6 py-5">
           <div className="flex items-center gap-4">
              <Link href="/admin/inbox">
               <FunkfulEmblem size={32} />
@@ -211,7 +211,7 @@ export default async function AdminInboxMessagePage({
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1100px] px-6 py-8">
+      <div className="mx-auto max-w-275 px-6 py-8">
         <section className="overflow-hidden rounded-3xl border border-black/10 bg-[#FAF8F4]">
           <div className="border-b border-black/10 px-6 py-6 md:px-8">
             <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -259,10 +259,10 @@ export default async function AdminInboxMessagePage({
                 title="Email content"
                 srcDoc={html}
                 sandbox=""
-                className="min-h-[500px] w-full border-0"
+                className="min-h-125 w-full border-0"
               />
             ) : (
-              <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-7 text-black/80">
+              <pre className="whitespace-pre-wrap wrap-break-word font-sans text-sm leading-7 text-black/80">
                 {text || "This email has no readable body."}
               </pre>
             )}
