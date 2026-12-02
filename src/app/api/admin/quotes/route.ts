@@ -49,16 +49,25 @@ export async function POST(req: NextRequest) {
     items.push({ description, quantity, unitPriceCents, ...(details ? { details } : {}) });
   }
   const subtotalCents = items.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
-  const totalCents = subtotalCents + shippingCents;
+  const admin = createAdminClient();
+  const { data: shippingSettings, error: shippingSettingsError } = await admin
+    .from("shipping_settings").select("free_shipping_threshold_cents,standard_quote_delivery_fee_cents").eq("id", 1).single();
+  if (shippingSettingsError || !shippingSettings) {
+    return NextResponse.json({ error: "Could not load delivery settings. Please try again." }, { status: 503 });
+  }
+  const configuredQuoteDeliveryFee = Number(shippingSettings.standard_quote_delivery_fee_cents ?? 8500);
+  const effectiveShippingCents = subtotalCents >= Number(shippingSettings.free_shipping_threshold_cents)
+    ? 0
+    : (body.shippingCents === undefined ? configuredQuoteDeliveryFee : shippingCents);
+  const totalCents = subtotalCents + effectiveShippingCents;
   if (!Number.isSafeInteger(totalCents) || totalCents < 200) return NextResponse.json({ error: "Quotation total must be at least R2.00." }, { status: 400 });
 
   const token = randomUUID();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const admin = createAdminClient();
   const { data, error } = await admin.from("custom_quotes").insert({
     quote_number: quoteNumber(), public_token: token, customer_name: customerName,
     customer_email: customerEmail || null, customer_phone: customerPhone || null,
-    line_items: items, subtotal_cents: subtotalCents, shipping_cents: shippingCents,
+    line_items: items, subtotal_cents: subtotalCents, shipping_cents: effectiveShippingCents,
     total_cents: totalCents, notes: notes || null, status: "sent", expires_at: expiresAt,
     created_by: user.id,
   }).select("id,quote_number,public_token,total_cents,expires_at").single();

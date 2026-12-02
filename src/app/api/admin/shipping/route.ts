@@ -31,10 +31,12 @@ export async function PATCH(request: Request) {
 
     if (body.kind === "settings") {
       const threshold = Number(body.free_shipping_threshold_cents);
+      const quoteDeliveryFee = Number(body.standard_quote_delivery_fee_cents ?? 8500);
       const handling = Number(body.handling_time_days);
-      if (!Number.isSafeInteger(threshold) || threshold < 0 || !Number.isInteger(handling) || handling < 0 || handling > 60) return fail("Enter a valid free-shipping threshold and handling time.");
+      if (!Number.isSafeInteger(threshold) || threshold < 0 || !Number.isSafeInteger(quoteDeliveryFee) || quoteDeliveryFee < 0 || !Number.isInteger(handling) || handling < 0 || handling > 60) return fail("Enter a valid free-shipping threshold and handling time.");
       const patch = {
         free_shipping_threshold_cents: threshold,
+        standard_quote_delivery_fee_cents: quoteDeliveryFee,
         collection_company: String(body.collection_company ?? "Funkful").trim(),
         collection_street_address: String(body.collection_street_address ?? "").trim(),
         collection_local_area: String(body.collection_local_area ?? "").trim(),

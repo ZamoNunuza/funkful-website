@@ -24,7 +24,7 @@ export default function CartPage() {
 
   return (
     <CartShell>
-      <div className="max-w-[1180px] mx-auto px-5 sm:px-8 py-10 sm:py-14 pb-24">
+      <div className="max-w-295 mx-auto px-5 sm:px-8 py-10 sm:py-14 pb-24">
         <div className="flex items-end justify-between gap-6 mb-8">
           <div>
             <p style={{ color: "#8a4a45" }} className="text-xs font-bold uppercase tracking-[0.15em] mb-2">Your Funkful bag</p>
@@ -58,7 +58,7 @@ export default function CartPage() {
                   const brand = brands[item.brand];
                   const imageUrl = getProductThumbnailUrl(item.imageUrl);
                   return <div key={item.id} className="py-5 grid grid-cols-[72px_1fr_auto] sm:grid-cols-[92px_1fr_auto] gap-4 items-center">
-                    <div style={{ background: brand.accent }} className="w-[72px] h-[72px] sm:w-[92px] sm:h-[92px] rounded-2xl flex items-center justify-center p-4">
+                    <div style={{ background: brand.accent }} className="w-18 h-18 sm:w-23 sm:h-23 rounded-2xl flex items-center justify-center p-4">
                       <Image
                         src={imageUrl || brand.logo}
                         alt=""
@@ -71,7 +71,7 @@ export default function CartPage() {
                     <div className="min-w-0">
                       <p style={{ color: "#8a4a45" }} className="text-[10px] font-bold uppercase tracking-wide">{brand.name}</p>
                       <h2 className="font-bold text-sm sm:text-base mt-1">{item.name}</h2>
-                      {item.variant && <p className="text-xs text-neutral-500 mt-1.5 break-words">{item.variant}</p>}
+                      {item.variant && <p className="text-xs text-neutral-500 mt-1.5 wrap-break-word">{item.variant}</p>}
                       <div className="flex items-center gap-3 mt-3">
                         <div className="inline-flex items-center border rounded-full overflow-hidden" style={{ borderColor: "rgba(17,17,17,0.2)" }}>
                           <button type="button" onClick={() => setQuantity(item.id, item.quantity - 1)} className="w-8 h-8" aria-label={`Decrease quantity of ${item.name}`}>−</button>
@@ -88,7 +88,7 @@ export default function CartPage() {
               <Link href="/originals" className="inline-block mt-6 text-xs font-bold uppercase underline">← Continue shopping</Link>
             </section>
 
-            <aside style={{ background: palette.beige }} className="rounded-[24px] p-6 sm:p-7 lg:sticky lg:top-24">
+            <aside style={{ background: palette.beige }} className="rounded-3xl p-6 sm:p-7 lg:sticky lg:top-24">
               <h2 className="text-sm font-black uppercase mb-4">Order summary</h2>
               <SummaryRow label={`Subtotal (${itemCount} ${itemCount === 1 ? "item" : "items"})`} value={formatRands(subtotalCents)} />
               <SummaryRow label="Shipping" value={shippingLabel} />
@@ -124,7 +124,7 @@ export default function CartPage() {
 }
 
 function CartShell({ children }: { children: React.ReactNode }) {
-  return <main style={{ background: palette.cream, color: palette.black }} className="min-h-screen"><header style={{ borderBottom: "1px solid rgba(17,17,17,0.08)" }}><div className="max-w-[1180px] mx-auto px-5 sm:px-8 flex items-center justify-between py-4"><Link href="/"><Image unoptimized src={brands.funkful.logo} alt="Funkful" width={110} height={24} className="h-6 w-auto" /></Link><span className="text-sm font-semibold text-neutral-500">🔒 Secure checkout</span></div></header>{children}</main>;
+  return <main style={{ background: palette.cream, color: palette.black }} className="min-h-screen"><header style={{ borderBottom: "1px solid rgba(17,17,17,0.08)" }}><div className="max-w-295 mx-auto px-5 sm:px-8 flex items-center justify-between py-4"><Link href="/"><Image unoptimized src={brands.funkful.logo} alt="Funkful" width={110} height={24} className="h-6 w-auto" /></Link><span className="text-sm font-semibold text-neutral-500">🔒 Secure checkout</span></div></header>{children}</main>;
 }
 
 function SummaryRow({ label, value }: { label: string; value: React.ReactNode }) { return <div className="flex justify-between text-sm py-2" style={{ color: "#4a4438" }}><span>{label}</span><span>{value}</span></div>; }

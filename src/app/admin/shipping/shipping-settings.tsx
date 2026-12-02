@@ -35,9 +35,10 @@ export default function ShippingSettings({ initialSettings, initialProfiles, ini
 
   return <div className="space-y-6">
     <section className="rounded-3xl border border-black/10 bg-white p-5 sm:p-7">
-      <div className="mb-5"><h2 className="text-xl font-black">Delivery rules & collection address</h2><p className="mt-1 text-sm text-neutral-600">Free standard delivery applies when the discounted merchandise subtotal reaches the threshold.</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black">Delivery rules & collection address</h2><p className="mt-1 text-sm text-neutral-600">Free standard delivery applies when the discounted merchandise subtotal reaches the threshold. The standard quote fee is prefilled for quotations below the threshold; you can still adjust it per quote.</p></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Free shipping threshold (R)" value={Number(settings.free_shipping_threshold_cents ?? 50000) / 100} onChange={(v) => setSetting("free_shipping_threshold_cents", Math.round(Number(v) * 100))} type="number" />
+        <Field label="Standard quote delivery fee (R)" value={Number(settings.standard_quote_delivery_fee_cents ?? 8500) / 100} onChange={(v) => setSetting("standard_quote_delivery_fee_cents", Math.round(Number(v) * 100))} type="number" />
         <Field label="Collection company" value={String(settings.collection_company ?? "Funkful")} onChange={(v) => setSetting("collection_company", v)} />
         <Field label="Street address" value={String(settings.collection_street_address ?? "")} onChange={(v) => setSetting("collection_street_address", v)} />
         <Field label="Suburb / local area" value={String(settings.collection_local_area ?? "")} onChange={(v) => setSetting("collection_local_area", v)} />
@@ -75,5 +76,5 @@ export default function ShippingSettings({ initialSettings, initialProfiles, ini
   </div>;
 }
 
-function Field({ label, value, onChange, type = "text" }: { label: string; value: string | number; onChange: (value: string) => void; type?: string }) { return <label className="block"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-black/50">{label}</span><input className={input} type={type} value={value} onChange={(e) => onChange(e.target.value)} /></label>; }
+function Field({ label, value, onChange, type = "text" }: { label: string; value: string | number; onChange: (value: string) => void; type?: string }) { return <label className="block"><span className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-black/50">{label}</span><input className={input} type={type} min={type === "number" ? 0 : undefined} step={type === "number" ? "0.01" : undefined} value={value} onChange={(e) => onChange(e.target.value)} /></label>; }
 function ProfileField({ label, value, onChange }: { label: string; value: number | null; onChange: (value: number | null) => void }) { return <label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wide text-black/50">{label}</span><input className={input} type="number" min="0" step="0.01" placeholder="Not measured" value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} /></label>; }

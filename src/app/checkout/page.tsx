@@ -173,7 +173,7 @@ export default function CheckoutPage() {
   if (!items.length) return null;
 
   return <CheckoutShell>
-    <div className="max-w-[1180px] mx-auto px-5 sm:px-8 py-8 sm:py-12 pb-24">
+    <div className="max-w-295 mx-auto px-5 sm:px-8 py-8 sm:py-12 pb-24">
       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-neutral-400 mb-8"><span className="text-black">1 Bag</span><span>→</span><span className="text-black">2 Details</span><span>→</span><span>3 Payment</span></div>
       <div className="grid lg:grid-cols-[1.45fr_0.75fr] gap-10 items-start">
         <section>
@@ -190,7 +190,7 @@ export default function CheckoutPage() {
           {error && <div role="alert" className="mt-7 rounded-xl border border-red-200 bg-red-50 text-red-800 px-4 py-3 text-sm">{error}</div>}
         </section>
 
-        <aside style={{ background: palette.beige }} className="rounded-[24px] p-6 sm:p-7 lg:sticky lg:top-24">
+        <aside style={{ background: palette.beige }} className="rounded-3xl p-6 sm:p-7 lg:sticky lg:top-24">
           <h2 className="text-sm font-black uppercase mb-5">Your order</h2>
           {items.some((item) => item.productType === "made-to-order") && (
             <div className="mb-5 rounded-2xl border border-black/10 bg-white/60 px-4 py-3">
@@ -245,6 +245,6 @@ export default function CheckoutPage() {
   </CheckoutShell>;
 }
 
-function CheckoutShell({ children }: { children: React.ReactNode }) { return <main style={{ background: palette.cream, color: palette.black }} className="min-h-screen"><header><div className="max-w-[1180px] mx-auto px-5 sm:px-8 flex items-center justify-between py-4"><Link href="/"><Image unoptimized src={brands.funkful.logo} alt="Funkful" width={110} height={24} hidden /></Link><span className="text-sm font-semibold text-neutral-500">🔒 Secure checkout</span></div></header>{children}</main>; }
+function CheckoutShell({ children }: { children: React.ReactNode }) { return <main style={{ background: palette.cream, color: palette.black }} className="min-h-screen"><header><div className="max-w-295 mx-auto px-5 sm:px-8 flex items-center justify-between py-4"><Link href="/"><Image unoptimized src={brands.funkful.logo} alt="Funkful" width={110} height={24} hidden /></Link><span className="text-sm font-semibold text-neutral-500">🔒 Secure checkout</span></div></header>{children}</main>; }
 function Field({ label, value, onChange, type = "text", placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) { return <label className="block"><span className="block text-[11px] font-bold uppercase tracking-wide text-neutral-600 mb-1.5">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={inputClass} autoComplete={label.toLowerCase().includes("email") ? "email" : label.toLowerCase().includes("first") ? "given-name" : label.toLowerCase().includes("last") ? "family-name" : "off"} /></label>; }
 function SummaryRow({ label, value }: { label: string; value: React.ReactNode }) { return <div className="flex justify-between text-sm py-2" style={{ color: "#4a4438" }}><span>{label}</span><span>{value}</span></div>; }

@@ -5,9 +5,9 @@ type Line = { description: string; quantity: number; price: string; details: str
 
 const blank = (): Line => ({ description: "", quantity: 1, price: "", details: "" });
 
-export default function QuoteManager() {
+export default function QuoteManager({ freeShippingThresholdCents, standardQuoteDeliveryFeeCents }: { freeShippingThresholdCents: number; standardQuoteDeliveryFeeCents: number }) {
   const [customerName, setCustomerName] = useState(""); const [customerEmail, setCustomerEmail] = useState(""); const [customerPhone, setCustomerPhone] = useState("");
-  const [shipping, setShipping] = useState("0"); const [notes, setNotes] = useState(""); const [items, setItems] = useState<Line[]>([{ ...blank() }]);
+  const [shipping, setShipping] = useState((standardQuoteDeliveryFeeCents / 100).toFixed(2)); const [notes, setNotes] = useState(""); const [items, setItems] = useState<Line[]>([{ ...blank() }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
@@ -16,7 +16,10 @@ export default function QuoteManager() {
     total: number;
     expiresAt: string;
   } | null>(null);
-  const total = items.reduce((sum, i) => sum + Math.max(0, Number(i.price) || 0) * Math.max(1, Number(i.quantity) || 1), 0) + Math.max(0, Number(shipping) || 0);
+  const subtotal = items.reduce((sum, i) => sum + Math.max(0, Number(i.price) || 0) * Math.max(1, Number(i.quantity) || 1), 0);
+  const freeDelivery = Math.round(subtotal * 100) >= freeShippingThresholdCents;
+  const deliveryAmount = freeDelivery ? 0 : Math.max(0, Number(shipping) || 0);
+  const total = subtotal + deliveryAmount;
   
   function update(index: number, patch: Partial<Line>) { 
     setItems(old => old.map((item, i) => i === index ? { ...item, ...patch } : item)); 
@@ -24,7 +27,7 @@ export default function QuoteManager() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setResult(null);
     try {
-      const response = await fetch("/api/admin/quotes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ customerName, customerEmail, customerPhone, shippingCents: Math.round(Number(shipping) * 100), notes, items: items.map(i => ({ description: i.description, quantity: Number(i.quantity), unitPriceCents: Math.round(Number(i.price) * 100), details: i.details })) }) });
+      const response = await fetch("/api/admin/quotes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ customerName, customerEmail, customerPhone, shippingCents: Math.round(deliveryAmount * 100), notes, items: items.map(i => ({ description: i.description, quantity: Number(i.quantity), unitPriceCents: Math.round(Number(i.price) * 100), details: i.details })) }) });
       const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Could not create quotation.");
       setResult({
         quoteNumber: payload.quote.quote_number,
@@ -53,11 +56,11 @@ export default function QuoteManager() {
     </div>
     <button type="button" onClick={()=>setItems(old=>[...old,{...blank()}])} className="mt-3 rounded-full border border-black/20 px-4 py-2 text-sm font-bold">+ Add item</button>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-bold">Delivery (R)<input type="number" min="0" step="0.01" value={shipping} onChange={e=>setShipping(e.target.value)} className="mt-1 w-full rounded-xl border p-3 font-normal" /></label>
+        <label className="text-sm font-bold">Delivery (R)<input type="number" min="0" step="0.01" value={freeDelivery ? "0" : shipping} onChange={e=>setShipping(e.target.value)} disabled={freeDelivery} className="mt-1 w-full rounded-xl border p-3 font-normal disabled:bg-neutral-100 disabled:text-neutral-500" /><span className="mt-1 block text-xs font-normal text-neutral-500">{freeDelivery ? "Free delivery automatically applied (R500+ merchandise subtotal)." : "Prefilled from Admin → Shipping. You can adjust this amount for this quotation if needed."}</span></label>
         <label className="text-sm font-bold">Internal / customer notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} className="mt-1 w-full rounded-xl border p-3 font-normal" rows={2}/></label>
     </div>
     <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-        <p className="text-lg font-black">Total: R{total.toFixed(2)}</p>
+        <div><p className="text-xs text-neutral-500">Merchandise: R{subtotal.toFixed(2)} · Delivery: {freeDelivery ? "Free" : `R${deliveryAmount.toFixed(2)}`}</p><p className="text-lg font-black">Total: R{total.toFixed(2)}</p></div>
         <button disabled={busy} className="rounded-full bg-black px-6 py-3 text-sm font-black text-white disabled:opacity-50">{busy?"Creating…":"Create quotation link"}</button>
     </div>
     {error && <p role="alert" className="mt-4 text-sm font-bold text-red-700">{error}</p>}
