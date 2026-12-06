@@ -11,4 +11,6 @@ export const toPicker = (m: Material): PickerMaterial => ({
   unit: m.unit,
   onHand: m.quantity_on_hand,
   lastCostCents: m.last_cost_cents,
+  purchaseUnitLabel: m.purchase_unit_label,
+  purchaseUnitFactor: m.purchase_unit_factor || 1,
 });
