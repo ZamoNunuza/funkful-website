@@ -11,6 +11,11 @@ export default async function SetupPage() {
         subtitle="Brands are kept separate from material types. Rename or deactivate anything; deactivated items disappear from pickers but old stock history keeps them."
       />
 
+      <Card className="mb-5 border border-black/10 bg-[#FAF8F4]">
+        <h2 className="text-lg font-black">Cricut and purchase setup</h2>
+        <p className="mt-2 text-sm text-neutral-700">Use Cricut as the brand, then choose the existing material category (HTV, Permanent Vinyl, Removable Vinyl or Craft Accessories). On each material record, set its classification, supplier purchase unit, conversion factor and compatible machine models. Stock receiving will convert purchase packs into Funkful’s tracking unit and calculate the per-unit cost automatically.</p>
+        <p className="mt-2 text-sm text-neutral-700">Reusable tools such as mats and scrapers should be classified as reusable accessories. Blades and pens that need replacing should be consumables. Machines and heat presses are marked as equipment assets for the dedicated equipment register planned in Phase 2.</p>
+      </Card>
       <Card>
         <h2 className="text-lg font-black">Brands</h2>
         <p className="mb-4 text-sm text-neutral-600">Add a brand when you start buying it. “Other / Unbranded” covers locally sourced or unknown-brand materials.</p>

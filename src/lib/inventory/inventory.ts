@@ -5,7 +5,7 @@
 // client; the inv_* tables have RLS enabled with no policies.
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { stockStatus, type StockStatus, type Unit } from "@/lib/inventory/inventory-shared";
+import { stockStatus, type InventoryClassification, type StockStatus, type Unit } from "@/lib/inventory/inventory-shared";
 
 export interface Material {
   id: string;
@@ -28,6 +28,10 @@ export interface Material {
   notes: string | null;
   is_active: boolean;
   image_key: string | null;
+  item_classification: InventoryClassification;
+  purchase_unit_label: string | null;
+  purchase_unit_factor: number;
+  compatible_machine_models: string[];
   brand: { id: string; name: string } | null;
   category: { id: string; name: string; slug: string } | null;
   type: { id: string; name: string } | null;
@@ -76,6 +80,8 @@ function normaliseMaterial(row: Record<string, unknown>): Material {
   return {
     ...m,
     roll_length: m.roll_length == null ? null : num(m.roll_length),
+    purchase_unit_factor: num(m.purchase_unit_factor || 1),
+    compatible_machine_models: Array.isArray(m.compatible_machine_models) ? m.compatible_machine_models : [],
     reorder_level: num(m.reorder_level),
     last_cost_cents: num(m.last_cost_cents),
     quantity_on_hand: num(m.quantity_on_hand),
@@ -135,7 +141,9 @@ export async function getLookups() {
     types: { id: string; category_id: string; name: string; is_active: boolean }[];
     suppliers: {
       id: string; name: string; contact_name: string | null; email: string | null; phone: string | null;
-      website: string | null; notes: string | null; is_active: boolean;
+      website: string | null; notes: string | null; is_active: boolean; supplier_type: string;
+      address_line1: string | null; address_line2: string | null; suburb: string | null; city: string | null;
+      province: string | null; postal_code: string | null; country: string;
     }[];
   };
 }
@@ -242,11 +250,58 @@ export async function getRecentPurchases(limit = 10) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("inv_purchases")
-    .select("id, invoice_number, purchase_date, created_at, supplier:inv_suppliers(name)")
+    .select("id, invoice_number, purchase_date, created_at, source_name, source_channel, order_reference, purchase_url, receipt_url, tracking_number, subtotal_cents, shipping_cost_cents, total_cost_cents, supplier:inv_suppliers(name)")
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) fail(error, "purchases");
   return (data ?? []) as unknown as {
-    id: string; invoice_number: string | null; purchase_date: string; created_at: string; supplier: { name: string } | null;
+    id: string; invoice_number: string | null; purchase_date: string; created_at: string;
+    source_name: string | null; source_channel: string | null; order_reference: string | null;
+    purchase_url: string | null; receipt_url: string | null; tracking_number: string | null;
+    subtotal_cents: number | null; shipping_cost_cents: number; total_cost_cents: number | null;
+    supplier: { name: string } | null;
   }[];
+}
+
+
+export interface EquipmentRecord {
+  id: string; asset_code: string; name: string; asset_type: string; brand: string | null; model: string | null;
+  serial_number: string | null; supplier_id: string | null; purchase_date: string | null; purchase_price_cents: number;
+  purchase_source: string | null; purchase_channel: string | null; order_reference: string | null; invoice_number: string | null;
+  purchase_url: string | null; receipt_url: string | null; warranty_start: string | null; warranty_end: string | null;
+  condition: string; status: string; location: string | null; notes: string | null;
+  supplier: { id: string; name: string } | null;
+}
+
+export async function listEquipment(): Promise<EquipmentRecord[]> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("inv_equipment")
+    .select("*, supplier:inv_suppliers(id,name)").order("created_at", { ascending: false }).limit(500);
+  if (error) fail(error, "equipment register");
+  return (data ?? []).map((row) => ({ ...row, purchase_price_cents: num(row.purchase_price_cents) })) as EquipmentRecord[];
+}
+
+export async function listEquipmentMaintenance(limit = 100) {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("inv_equipment_maintenance")
+    .select("*, equipment:inv_equipment(id,asset_code,name), supplier:inv_suppliers(name)")
+    .order("performed_at", { ascending: false }).limit(limit);
+  if (error) fail(error, "equipment maintenance history");
+  return (data ?? []).map((row) => ({ ...row, cost_cents: num(row.cost_cents) }));
+}
+
+
+export async function getPurchaseHistory() {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("inv_purchases")
+    .select("*, supplier:inv_suppliers(id,name), lots:inv_stock_lots(id,lot_label,received_qty,unit_cost_cents,material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name)) )")
+    .order("purchase_date", { ascending: false }).limit(1000);
+  if (error) fail(error, "purchase history");
+  return (data ?? []).map((row) => ({
+    ...row,
+    subtotal_cents: row.subtotal_cents == null ? null : num(row.subtotal_cents),
+    shipping_cost_cents: num(row.shipping_cost_cents),
+    total_cost_cents: row.total_cost_cents == null ? null : num(row.total_cost_cents),
+    lots: (row.lots ?? []).map((lot: Record<string, unknown>) => ({ ...lot, received_qty: num(lot.received_qty), unit_cost_cents: num(lot.unit_cost_cents) })),
+  }));
 }

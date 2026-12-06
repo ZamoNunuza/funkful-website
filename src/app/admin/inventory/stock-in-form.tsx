@@ -10,11 +10,12 @@ import { btnGhost, inputCls, labelCls } from "./ui";
 interface Line {
   key: number;
   materialId: string;
+  quantity: string;
   cost: string;
 }
 
 let nextKey = 1;
-const blankLine = (): Line => ({ key: nextKey++, materialId: "", cost: "" });
+const blankLine = (): Line => ({ key: nextKey++, materialId: "", quantity: "", cost: "" });
 
 export default function StockInForm({
   materials,
@@ -57,9 +58,26 @@ export default function StockInForm({
         </label>
       </div>
 
+      <div className="rounded-2xl border border-black/10 p-4 space-y-3">
+        <h2 className="font-black">Purchase details</h2>
+        <p className="text-xs text-neutral-600">Capture where you bought it and keep the order and receipt references for later.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className={labelCls}>Store / seller<input name="source_name" className={inputCls} placeholder="e.g. Cricut South Africa, Takealot, local supplier" /></label>
+          <label className={labelCls}>Purchase channel<select name="source_channel" className={inputCls} defaultValue=""><option value="">Choose…</option>{["Online store","Marketplace","Physical shop","Social media / WhatsApp","Direct supplier","Other"].map(v => <option key={v}>{v}</option>)}</select></label>
+          <label className={labelCls}>Order number / reference<input name="order_reference" className={inputCls} placeholder="Seller order reference" /></label>
+          <label className={labelCls}>Purchase / product link<input name="purchase_url" type="url" className={inputCls} placeholder="https://…" /></label>
+          <label className={labelCls}>Receipt / invoice link<input name="receipt_url" type="url" className={inputCls} placeholder="Link to Drive or stored receipt" /></label>
+          <label className={labelCls}>Payment method<input name="payment_method" className={inputCls} placeholder="Card, EFT, cash, etc." /></label>
+          <label className={labelCls}>Subtotal (R)<input name="subtotal" type="number" min="0" step="0.01" className={inputCls} placeholder="Before delivery" /></label>
+          <label className={labelCls}>Delivery / shipping (R)<input name="shipping_cost" type="number" min="0" step="0.01" defaultValue="0" className={inputCls} /></label>
+          <label className={labelCls}>Courier tracking number<input name="tracking_number" className={inputCls} /></label>
+        </div>
+      </div>
+
       <div className="space-y-4">
         {lines.map((line, index) => {
           const material = materials.find((m) => m.id === line.materialId) ?? null;
+          const usesPurchaseUnit = Boolean(material && (material.purchaseUnitLabel || material.purchaseUnitFactor !== 1));
           return (
             <div key={line.key} className="space-y-3 rounded-2xl bg-[#FAF8F4] p-4">
               <MaterialPicker
@@ -67,16 +85,28 @@ export default function StockInForm({
                 selectedId={line.materialId}
                 label={`Line ${index + 1}`}
                 onSelect={(m) =>
-                  update(line.key, { materialId: m?.id ?? "", cost: m && m.lastCostCents ? String(m.lastCostCents / 100) : line.cost })
+                  update(line.key, {
+                    materialId: m?.id ?? "",
+                    quantity: "",
+                    cost: m ? String((m.lastCostCents * (m.purchaseUnitFactor || 1)) / 100) : "",
+                  })
                 }
               />
               <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <span className={labelCls}>Quantity received</span>
-                  <QtyInput unit={material?.unit ?? null} />
-                </div>
                 <label className={labelCls}>
-                  Price per {material ? material.unit === "unit" ? "item" : material.unit : "unit"} (R)
+                  Quantity received {material ? `(${material.purchaseUnitLabel || (material.unit === "unit" ? "items" : material.unit)})` : "(purchase units)"}
+                  {material && !usesPurchaseUnit ? (
+                    <QtyInput unit={material.unit} />
+                  ) : (
+                    <>
+                      <input name="quantity" type="number" inputMode="decimal" step="any" min="0.001" required value={line.quantity} onChange={(e) => update(line.key, { quantity: e.target.value })} className={inputCls} placeholder="e.g. 2" />
+                      {material ? <input type="hidden" name="quantity_unit" value={material.unit} /> : null}
+                    </>
+                  )}
+                  {material && usesPurchaseUnit && material.purchaseUnitFactor !== 1 ? <span className="mt-1 block text-xs font-normal text-neutral-600">1 {material.purchaseUnitLabel || "purchase unit"} = {material.purchaseUnitFactor} {material.unit === "unit" ? "items" : material.unit}</span> : null}
+                </label>
+                <label className={labelCls}>
+                  Price per {material?.purchaseUnitLabel || (material ? material.unit === "unit" ? "item" : material.unit : "purchase unit")} (R)
                   <input
                     name="unit_cost"
                     type="number"

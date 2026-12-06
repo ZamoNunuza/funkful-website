@@ -9,7 +9,9 @@ import {
   ADJUST_REASONS,
   STOCK_OUT_REASONS,
   UNITS,
+  INVENTORY_CLASSIFICATIONS,
   toBaseQuantity,
+  type InventoryClassification,
   type Unit,
 } from "@/lib/inventory/inventory-shared";
 
@@ -65,10 +67,16 @@ export async function saveMaterialAction(_prev: ActionState, fd: FormData): Prom
   const width = number("width_mm");
   const rollLength = number("roll_length");
   const reorder = number("reorder_level") ?? 0;
+  const purchaseUnitFactor = number("purchase_unit_factor") ?? 1;
+  const classification = str(fd, "item_classification") as InventoryClassification;
   if ([width, rollLength, reorder].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) {
     return { error: "Width, roll size and reorder level must be positive numbers." };
   }
+  if (!INVENTORY_CLASSIFICATIONS.some((option) => option.value === classification)) return { error: "Choose an inventory classification." };
+  if (!Number.isFinite(purchaseUnitFactor) || purchaseUnitFactor <= 0) return { error: "Units per purchase unit must be greater than zero." };
+  if (purchaseUnitFactor !== 1 && !optStr(fd, "purchase_unit_label")) return { error: "Enter a supplier purchase unit (for example, pack or roll) when the conversion factor is not 1." };
 
+  const compatibleModels = [...new Set(str(fd, "compatible_machine_models").split(",").map((value) => value.trim()).filter(Boolean))];
   const row = {
     category_id: str(fd, "category_id"),
     material_type_id: isUuid(str(fd, "material_type_id")) ? str(fd, "material_type_id") : null,
@@ -80,6 +88,10 @@ export async function saveMaterialAction(_prev: ActionState, fd: FormData): Prom
     roll_length: rollLength || null,
     size_label: optStr(fd, "size_label"),
     unit,
+    item_classification: classification,
+    purchase_unit_label: optStr(fd, "purchase_unit_label"),
+    purchase_unit_factor: purchaseUnitFactor,
+    compatible_machine_models: compatibleModels,
     reorder_level: reorder,
     preferred_supplier_id: isUuid(str(fd, "preferred_supplier_id")) ? str(fd, "preferred_supplier_id") : null,
     external_barcode: optStr(fd, "external_barcode"),
@@ -129,34 +141,81 @@ export async function stockInAction(_prev: ActionState, fd: FormData): Promise<A
   const qtyUnits = fd.getAll("quantity_unit").map(String);
   const costs = fd.getAll("unit_cost").map(String);
   const labels = fd.getAll("lot_label").map(String);
+  const selectedIds = [...new Set(materialIds.filter(isUuid))];
+  const selectedMaterialsResult = selectedIds.length
+    ? await createAdminClient()
+        .from("inv_materials")
+        .select("id,unit,purchase_unit_label,purchase_unit_factor")
+        .in("id", selectedIds)
+    : { data: [], error: null };
+  const { data: selectedMaterials, error: materialError } = selectedMaterialsResult;
+  if (materialError) return { error: friendly(materialError, "Could not load the selected materials.") };
+  const materialById = new Map<string, { unit: Unit; purchaseUnitLabel: string | null; factor: number }>(
+    (selectedMaterials ?? []).map((m: { id: string; unit: string; purchase_unit_label: string | null; purchase_unit_factor: number | null }) =>
+      [m.id, { unit: m.unit as Unit, purchaseUnitLabel: m.purchase_unit_label, factor: Number(m.purchase_unit_factor ?? 1) }] as const
+    )
+  );
 
   const lines: Record<string, unknown>[] = [];
   for (let i = 0; i < materialIds.length; i++) {
     if (!materialIds[i] && !quantities[i]) continue; // blank spare row
     if (!isUuid(materialIds[i])) return { error: `Line ${i + 1}: choose a material.` };
-    const unit = await materialUnit(materialIds[i]);
-    if (!unit) return { error: `Line ${i + 1}: material not found.` };
-    const qty = toBaseQuantity(Number(quantities[i]), qtyUnits[i], unit);
-    if (qty === null || qty <= 0) return { error: `Line ${i + 1}: enter a quantity greater than zero.` };
+    const material = materialById.get(materialIds[i]);
+    if (!material) return { error: `Line ${i + 1}: material not found.` };
+    const factor = Number(material.factor || 1);
+    if (!Number.isFinite(factor) || factor <= 0) return { error: `Line ${i + 1}: this material has an invalid purchase conversion. Edit the material first.` };
+    const purchaseQty = Number(quantities[i]);
+    if (!Number.isFinite(purchaseQty) || purchaseQty <= 0) return { error: `Line ${i + 1}: enter a quantity greater than zero.` };
+    const convertedQty = factor === 1 && !material.purchaseUnitLabel
+      ? toBaseQuantity(purchaseQty, qtyUnits[i], material.unit)
+      : purchaseQty * factor;
+    if (convertedQty === null || !Number.isFinite(convertedQty) || convertedQty <= 0) return { error: `Line ${i + 1}: enter a valid quantity.` };
+    const qty = Math.round(convertedQty * 1000) / 1000;
     const cost = Number(costs[i] || 0);
     if (!Number.isFinite(cost) || cost < 0) return { error: `Line ${i + 1}: price must be zero or more.` };
     lines.push({
       material_id: materialIds[i],
       quantity: qty,
-      unit_cost_cents: Math.round(cost * 100 * 10000) / 10000, // price per unit in rand → cents
+      // The form captures the price of one supplier purchase unit; stock lots store cost per tracking unit.
+      unit_cost_cents: Math.round((cost * 100 / factor) * 10000) / 10000,
       lot_label: labels[i] || null,
     });
   }
   if (!lines.length) return { error: "Add at least one material to receive." };
 
   const supplierId = str(fd, "supplier_id");
-  const { error } = await createAdminClient().rpc("inv_receive_stock", {
+  const moneyCents = (key: string) => {
+    const raw = str(fd, key);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : Number.NaN;
+  };
+  const subtotal = moneyCents("subtotal");
+  const shipping = moneyCents("shipping_cost") ?? 0;
+  if ((subtotal !== null && !Number.isFinite(subtotal)) || !Number.isFinite(shipping)) {
+    return { error: "Enter valid non-negative purchase and delivery amounts." };
+  }
+  const purchaseUrl = optStr(fd, "purchase_url");
+  const receiptUrl = optStr(fd, "receipt_url");
+  for (const [label, url] of [["Purchase link", purchaseUrl], ["Receipt link", receiptUrl]] as const) {
+    if (url && !/^https?:\/\//i.test(url)) return { error: `${label} must start with http:// or https://.` };
+  }
+  const { error } = await createAdminClient().rpc("inv_receive_stock_with_details", {
     p_supplier_id: isUuid(supplierId) ? supplierId : null,
     p_invoice: str(fd, "invoice_number"),
     p_date: str(fd, "purchase_date") || null,
     p_notes: str(fd, "notes"),
     p_actor: user.email ?? "unknown",
     p_lines: lines,
+    p_source_name: str(fd, "source_name"),
+    p_source_channel: str(fd, "source_channel"),
+    p_order_reference: str(fd, "order_reference"),
+    p_purchase_url: purchaseUrl,
+    p_payment_method: str(fd, "payment_method"),
+    p_subtotal_cents: subtotal,
+    p_shipping_cost_cents: shipping,
+    p_receipt_url: receiptUrl,
+    p_tracking_number: str(fd, "tracking_number"),
   });
   if (error) return { error: friendly(error, "Could not receive this stock.") };
   refresh();
@@ -330,6 +389,10 @@ export async function saveSupplierAction(_prev: ActionState, fd: FormData): Prom
     email: optStr(fd, "email"),
     phone: optStr(fd, "phone"),
     website: optStr(fd, "website"),
+    supplier_type: str(fd, "supplier_type") || "retailer",
+    address_line1: optStr(fd, "address_line1"), address_line2: optStr(fd, "address_line2"),
+    suburb: optStr(fd, "suburb"), city: optStr(fd, "city"), province: optStr(fd, "province"),
+    postal_code: optStr(fd, "postal_code"), country: str(fd, "country") || "South Africa",
     notes: optStr(fd, "notes"),
     ...(str(fd, "active") ? { is_active: str(fd, "active") === "true" } : {}),
   };
@@ -342,4 +405,78 @@ export async function saveSupplierAction(_prev: ActionState, fd: FormData): Prom
   if (error) return { error: friendly(error, "Could not save this supplier.") };
   refresh();
   return { ok: "Supplier saved." };
+}
+
+
+// ------------------------------------------------------------- equipment
+
+export async function saveEquipmentAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const name = str(fd, "name");
+  if (!name) return { error: "Enter an equipment name." };
+  const price = Number(str(fd, "purchase_price") || 0);
+  if (!Number.isFinite(price) || price < 0) return { error: "Enter a valid purchase price." };
+  const supplierId = str(fd, "supplier_id");
+  const purchaseDate = str(fd, "purchase_date") || null;
+  const warrantyStart = str(fd, "warranty_start") || null;
+  const warrantyEnd = str(fd, "warranty_end") || null;
+  if (warrantyStart && warrantyEnd && warrantyEnd < warrantyStart) return { error: "Warranty end date cannot be before its start date." };
+  const shipping = Number(str(fd, "shipping_cost") || 0);
+  if (!Number.isFinite(shipping) || shipping < 0) return { error: "Enter a valid delivery cost." };
+  const purchaseUrl = optStr(fd, "purchase_url");
+  const receiptUrl = optStr(fd, "receipt_url");
+  for (const [label, url] of [["Purchase link", purchaseUrl], ["Receipt link", receiptUrl]] as const) {
+    if (url && !/^https?:\/\//i.test(url)) return { error: `${label} must start with http:// or https://.` };
+  }
+  const { error } = await createAdminClient().rpc("inv_register_equipment", {
+    p_actor: user.email ?? "unknown",
+    p_name: name,
+    p_asset_type: str(fd, "asset_type") || "machine",
+    p_brand: optStr(fd, "brand"),
+    p_model: optStr(fd, "model"),
+    p_serial_number: optStr(fd, "serial_number"),
+    p_supplier_id: isUuid(supplierId) ? supplierId : null,
+    p_purchase_date: purchaseDate,
+    p_price_cents: Math.round(price * 100),
+    p_shipping_cost_cents: Math.round(shipping * 100),
+    p_source_name: optStr(fd, "purchase_source"),
+    p_source_channel: optStr(fd, "purchase_channel"),
+    p_order_reference: optStr(fd, "order_reference"),
+    p_invoice_number: optStr(fd, "invoice_number"),
+    p_purchase_url: purchaseUrl,
+    p_receipt_url: receiptUrl,
+    p_payment_method: optStr(fd, "payment_method"),
+    p_tracking_number: optStr(fd, "tracking_number"),
+    p_warranty_start: warrantyStart,
+    p_warranty_end: warrantyEnd,
+    p_condition: str(fd, "condition") || "good",
+    p_status: str(fd, "status") || "active",
+    p_location: optStr(fd, "location"),
+    p_notes: optStr(fd, "notes"),
+  });
+  if (error) return { error: friendly(error, "Could not save this equipment and its purchase record.") };
+  revalidatePath(`${NEXT_PATH}/equipment`);
+  refresh();
+  return { ok: "Equipment registered." };
+}
+
+export async function saveMaintenanceAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const equipmentId = str(fd, "equipment_id");
+  const description = str(fd, "description");
+  if (!isUuid(equipmentId)) return { error: "Choose equipment." };
+  if (!description) return { error: "Describe the maintenance or repair." };
+  const cost = Number(str(fd, "cost") || 0);
+  if (!Number.isFinite(cost) || cost < 0) return { error: "Enter a valid maintenance cost." };
+  const supplier = str(fd, "supplier_id");
+  const { error } = await createAdminClient().from("inv_equipment_maintenance").insert({
+    equipment_id: equipmentId, performed_at: str(fd, "performed_at") || undefined,
+    maintenance_type: str(fd, "maintenance_type") || "inspection", description,
+    cost_cents: Math.round(cost * 100), supplier_id: isUuid(supplier) ? supplier : null,
+    reference: optStr(fd, "reference"), next_due_date: str(fd, "next_due_date") || null,
+    notes: optStr(fd, "notes"), created_by: user.email ?? "unknown",
+  });
+  if (error) return { error: friendly(error, "Could not save maintenance record.") };
+  revalidatePath(`${NEXT_PATH}/equipment`);
+  return { ok: "Maintenance record saved." };
 }

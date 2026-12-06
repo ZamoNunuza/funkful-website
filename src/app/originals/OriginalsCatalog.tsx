@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useCart } from "@/lib/cart-context";
 import { brands, palette } from "@/lib/brands";
 import WishlistButton from "@/components/wishlist/WishlistButton";
@@ -66,6 +66,50 @@ function slugPart(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+const COLOUR_GROUP_PATTERN = /colou?r|shade|finish/i;
+
+const OPTION_COLOURS: Record<string, string> = {
+  black: "#202020",
+  white: "#FAFAF7",
+  ivory: "#F4EEDC",
+  cream: "#F2E7D5",
+  beige: "#D9C7A8",
+  natural: "#CBB995",
+  brown: "#795548",
+  chocolate: "#51352A",
+  tan: "#C49A6C",
+  grey: "#929292",
+  gray: "#929292",
+  charcoal: "#414141",
+  silver: "#BFC3C7",
+  gold: "#C6A04A",
+  yellow: "#F4D35E",
+  orange: "#E58B3A",
+  red: "#C94C4C",
+  burgundy: "#722F43",
+  maroon: "#702632",
+  pink: "#E7A8B7",
+  blush: "#E9B9B9",
+  rose: "#C77B87",
+  purple: "#8C6AA8",
+  lavender: "#C6B4DF",
+  blue: "#5D8FB8",
+  navy: "#263B5A",
+  teal: "#4D9690",
+  green: "#668B68",
+  olive: "#85834B",
+  sage: "#A5B39A",
+};
+
+function optionColour(label: string) {
+  const normalized = label.trim().toLowerCase();
+  if (OPTION_COLOURS[normalized]) return OPTION_COLOURS[normalized];
+  const match = Object.entries(OPTION_COLOURS).find(([name]) =>
+    new RegExp(`\\b${name}\\b`, "i").test(normalized)
+  );
+  return match?.[1] ?? null;
 }
 
 // Chips: product-type order. Groups: best gift sections first, brand-logo pieces last.
@@ -179,6 +223,9 @@ export default function OriginalsCatalog({
   }, [products]);
 
   const [activeCategory, setActiveCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search.trim().toLowerCase());
+  const [addedProduct, setAddedProduct] = useState<string | null>(null);
 
   const [selections, setSelections] = useState<
     Record<string, Record<string, string>>
@@ -256,25 +303,37 @@ export default function OriginalsCatalog({
       productType: product.product_type,
       imageUrl: primaryImage?.url,
     });
+    setAddedProduct(product.id);
   }
 
   const personalizationFilter = "__personalization__";
 
-  const visible =
-    activeCategory === "all"
-      ? products
-      : activeCategory === personalizationFilter
-        ? products.filter(
-            (product) =>
-              product.design_group?.trim().toLowerCase() ===
-              "personalization"
-          )
-        : products.filter(
-            (product) =>
-              product.category === activeCategory &&
-              product.design_group?.trim().toLowerCase() !==
+  const visible = useMemo(() => {
+    const categoryProducts =
+      activeCategory === "all"
+        ? products
+        : activeCategory === personalizationFilter
+          ? products.filter(
+              (product) =>
+                product.design_group?.trim().toLowerCase() ===
                 "personalization"
-          );
+            )
+          : products.filter(
+              (product) =>
+                product.category === activeCategory &&
+                product.design_group?.trim().toLowerCase() !==
+                  "personalization"
+            );
+
+    if (!deferredSearch) return categoryProducts;
+    return categoryProducts.filter((product) =>
+      [product.name, product.description, product.design_group, product.category]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(deferredSearch)
+    );
+  }, [activeCategory, deferredSearch, products]);
 
   /**
    * Design groups are collections, not category-specific buckets.
@@ -342,49 +401,66 @@ export default function OriginalsCatalog({
         style={{
           borderBottom: "1px solid rgba(17,17,17,0.08)",
         }}
-        className="sticky top-[57px] z-40 bg-[#f8f1e6] py-4"
+        className="sticky top-14.25 z-40 bg-[#f8f1e6] py-4"
       >
-        <div className="max-w-[1180px] mx-auto px-8 flex gap-2.5 flex-wrap">
-          {["all", ...categories, personalizationFilter].map((category) => (
-            <button
-              key={category}
-              type="button"
-              onClick={() => setActiveCategory(category)}
-              style={
-                activeCategory === category
-                  ? {
-                      background: palette.black,
-                      color: palette.cream,
-                      borderColor: palette.black,
-                    }
-                  : {
-                      borderColor: "rgba(17,17,17,0.18)",
-                    }
-              }
-              className="text-xs font-bold uppercase tracking-wide px-4 py-2.5 rounded-full border"
-            >
-              {category === "all"
-                ? "All Originals"
-                : category === personalizationFilter
-                  ? "Personalization"
-                  : categoryLabel(category)}
-            </button>
-          ))}
+        <div className="max-w-295 mx-auto px-5 md:px-8">
+          <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-5">
+            <label className="relative block md:w-70 shrink-0">
+              <span className="sr-only">Search Originals</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="hidden absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.7"/><path d="m15.5 15.5 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Find a design, gift or fandom"
+                className="w-full rounded-full border border-black/15 bg-white py-3 pl-10 pr-4 text-xs outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
+              />
+            </label>
+            <div className="flex gap-2 overflow-x-auto pb-1 md:pb-0" aria-label="Filter Originals by category">
+              {["all", ...categories, personalizationFilter].map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={activeCategory === category}
+                  onClick={() => setActiveCategory(category)}
+                  style={
+                    activeCategory === category
+                      ? {
+                          background: palette.black,
+                          color: palette.cream,
+                          borderColor: palette.black,
+                        }
+                      : { borderColor: "rgba(17,17,17,0.18)" }
+                  }
+                  className="shrink-0 text-[10px] md:text-xs font-bold uppercase tracking-wide px-4 py-2.5 rounded-full border transition-colors"
+                >
+                  {category === "all"
+                    ? "All Originals"
+                    : category === personalizationFilter
+                      ? "Personalised"
+                      : categoryLabel(category)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">
+            Showing {visible.length} {visible.length === 1 ? "design" : "designs"}{search ? ` for “${search}”` : ""}
+          </p>
         </div>
       </div>
 
       {/* CATALOG */}
       <section id="catalog" className="py-14">
-        <div className="max-w-[1180px] mx-auto px-8">
+        <div className="max-w-295 mx-auto px-8">
           {/* INFORMATION BANNER */}
-          <div className="mb-10 rounded-2xl border border-black/10 bg-white/60 px-5 py-4">
-            <p className="text-xs font-extrabold uppercase tracking-wide">
-              Made to order · Personalization available
-            </p>
-
-            <p className="text-xs text-neutral-600 leading-relaxed mt-1">
-              Selected pieces can be customised with your wording, colours or a reference design. Open a product to see its available options, live preview and exact price before adding it to your bag.
-            </p>
+          <div className="mb-9 flex flex-col gap-2 rounded-2xl border border-black/10 bg-white/75 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wide">Made to order. Made to feel like you.</p>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-600">
+                Choose your design, check the available colours and sizes, then make it yours. Selected pieces can include your name or a personal touch.
+              </p>
+            </div>
+            <Link href="/shipping" className="shrink-0 text-[10px] font-bold uppercase tracking-wide underline underline-offset-4">Delivery info</Link>
           </div>
 
           {/* EMPTY STATE */}
@@ -395,9 +471,19 @@ export default function OriginalsCatalog({
               </h2>
 
               <p className="text-sm text-neutral-600">
-                The Originals catalog is currently empty for this
-                selection.
+                {search
+                  ? "Try another name or clear your search to explore every design."
+                  : "The Originals catalog is currently empty for this selection."}
               </p>
+              {(search || activeCategory !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setActiveCategory("all"); }}
+                  className="mt-5 rounded-full bg-black px-5 py-3 text-xs font-bold uppercase tracking-wide text-white"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-16">
@@ -455,16 +541,21 @@ export default function OriginalsCatalog({
                       return (
                         <article
                           key={product.id}
-                          className="bg-white border border-black/10 rounded-[20px] overflow-hidden flex flex-col"
+                          className="group bg-white border border-black/10 rounded-[20px] overflow-hidden flex flex-col transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(17,17,17,0.09)]"
                         >
                           {/* PRODUCT IMAGE */}
                           <div
-                            style={{
-                              background:
-                                product.swatch || "#F2E7D5",
-                            }}
-                            className="relative aspect-square flex items-center justify-center p-5"
+                            style={{ backgroundColor: product.swatch || "#F2E7D5" }}
+                            className="relative isolate aspect-square overflow-hidden flex items-center justify-center p-5"
                           >
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-4 rounded-[28px] border border-white/45 bg-white/20 shadow-inner"
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/25 blur-2xl"
+                            />
                             {primaryImage && !showFallback ? (
                               <Image
                                 src={getProductThumbnailUrl(primaryImage.url) ?? primaryImage.url}
@@ -472,7 +563,8 @@ export default function OriginalsCatalog({
                                 fill
                                 unoptimized
                                 priority={groupIndex === 0 && productIndex < 3}
-                                className="object-cover p-5"
+                                className="z-[1] object-contain p-7 drop-shadow-[0_12px_16px_rgba(0,0,0,0.12)] transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+                                sizes="(max-width: 639px) 92vw, (max-width: 1023px) 46vw, 360px"
                                 onError={() =>
                                   setImageErrors((prev) => ({
                                     ...prev,
@@ -535,51 +627,92 @@ export default function OriginalsCatalog({
                             )}
 
                             {/* Product customisation happens on the dedicated product page. */}
-                            {product.product_type !== "personalize" && product.variantGroups.map((group) => (
-                              <label
-                                key={group.name}
-                                className="flex flex-col gap-1 mb-3 text-xs"
-                              >
-                                <span className="font-semibold uppercase tracking-wide text-[10.5px] text-neutral-600">
-                                  {group.name}
-                                </span>
+                            {product.product_type !== "personalize" && product.variantGroups.map((group) => {
+                              const isColourGroup = COLOUR_GROUP_PATTERN.test(group.name);
+                              const currentValue = selectedProduct[group.name] ?? "";
 
-                                <select
-                                  value={
-                                    selectedProduct[group.name]
-                                  }
-                                  onChange={(event) =>
-                                    setSelections((prev) => ({
-                                      ...prev,
-                                      [product.id]: {
-                                        ...selectedProduct,
-                                        [group.name]:
-                                          event.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="border border-black/20 rounded-lg px-2.5 py-2 text-xs bg-white"
-                                >
-                                  <option value="">
-                                    Select {group.name}
-                                  </option>
+                              return (
+                                <fieldset key={group.name} className="mb-4 min-w-0">
+                                  <legend className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-neutral-600">
+                                    {group.name}
+                                  </legend>
 
-                                  {group.options.map((option) => (
-                                    <option
-                                      key={option.label}
-                                      value={option.label}
-                                    >
-                                      {option.label}
-                                      {option.priceDeltaCents
-                                        ? ` (+${money(
-                                            option.priceDeltaCents
-                                          )})`
-                                        : ""}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                            ))}
+                                  {isColourGroup ? (
+                                    <div className="flex flex-wrap gap-2.5">
+                                      {group.options.map((option) => {
+                                        const colour = optionColour(option.label);
+                                        const isSelected = currentValue === option.label;
+
+                                        return (
+                                          <button
+                                            key={option.label}
+                                            type="button"
+                                            aria-pressed={isSelected}
+                                            aria-label={`${option.label}${option.priceDeltaCents ? `, ${option.priceDeltaCents > 0 ? "plus" : "minus"} ${money(Math.abs(option.priceDeltaCents))}` : ""}`}
+                                            title={option.label}
+                                            onClick={() => setSelections((prev) => ({
+                                              ...prev,
+                                              [product.id]: {
+                                                ...selectedProduct,
+                                                [group.name]: option.label,
+                                              },
+                                            }))}
+                                            className={`group/swatch flex min-w-12 flex-col items-center gap-1 rounded-xl px-1.5 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 ${isSelected ? "bg-neutral-100" : "hover:bg-neutral-50"}`}
+                                          >
+                                            <span
+                                              className={`relative block h-7 w-7 rounded-full border ${isSelected ? "border-black ring-2 ring-black ring-offset-2" : "border-black/15 group-hover/swatch:border-black/50"}`}
+                                              style={{ background: colour ?? "linear-gradient(135deg, #e7e5e4 0%, #cfcac2 100%)" }}
+                                            >
+                                              {!colour && <span className="absolute inset-0 grid place-items-center text-[8px] font-bold text-neutral-600">?</span>}
+                                            </span>
+                                            <span className={`max-w-20 text-center text-[9px] leading-tight ${isSelected ? "font-bold text-black" : "text-neutral-600"}`}>
+                                              {option.label}
+                                            </span>
+                                            {option.priceDeltaCents !== 0 && (
+                                              <span className="text-[8px] font-semibold text-neutral-500">
+                                                {option.priceDeltaCents > 0 ? "+" : "−"}{money(Math.abs(option.priceDeltaCents))}
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-2">
+                                      {group.options.map((option) => {
+                                        const isSelected = currentValue === option.label;
+
+                                        return (
+                                          <button
+                                            key={option.label}
+                                            type="button"
+                                            aria-pressed={isSelected}
+                                            onClick={() => setSelections((prev) => ({
+                                              ...prev,
+                                              [product.id]: {
+                                                ...selectedProduct,
+                                                [group.name]: option.label,
+                                              },
+                                            }))}
+                                            className={`min-h-9 rounded-full border px-3 py-2 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 ${isSelected ? "border-black bg-black text-white" : "border-black/15 bg-white text-neutral-700 hover:border-black/50"}`}
+                                          >
+                                            {option.label}
+                                            {option.priceDeltaCents !== 0 && (
+                                              <span className={isSelected ? "ml-1 text-white/75" : "ml-1 text-neutral-500"}>
+                                                {option.priceDeltaCents > 0 ? "+" : "−"}{money(Math.abs(option.priceDeltaCents))}
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                  <p className="mt-1.5 text-[9px] text-neutral-400" aria-live="polite">
+                                    Selected: {currentValue || `Choose ${group.name.toLowerCase()}`}
+                                  </p>
+                                </fieldset>
+                              );
+                            })}
 
                             {/* PERSONALIZATION */}
                             {product.product_type !== "personalize" && product.allow_personalization && (
@@ -662,7 +795,7 @@ export default function OriginalsCatalog({
                                   style={{ background: palette.black, color: palette.cream }}
                                   className="text-[11.5px] font-bold uppercase tracking-wide px-4 py-2.5 rounded-full"
                                 >
-                                  Add to bag
+                                  {addedProduct === product.id ? "Added ✓" : "Add to bag"}
                                 </button>
                               )}
                             </div>
@@ -684,7 +817,7 @@ export default function OriginalsCatalog({
 
       {/* SCOOPFUL CTA */}
       <section className="py-16">
-        <div className="max-w-[1180px] mx-auto px-8">
+        <div className="max-w-295 mx-auto px-8">
           <ScoopfulCta />
         </div>
       </section>

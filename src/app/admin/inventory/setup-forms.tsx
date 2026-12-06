@@ -103,7 +103,7 @@ export function ToggleMaterial({ id, active }: { id: string; active: boolean }) 
 export function SupplierForm({
   supplier,
 }: {
-  supplier?: { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; website: string | null; notes: string | null; is_active: boolean };
+  supplier?: { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null; website: string | null; notes: string | null; is_active: boolean; supplier_type?: string; address_line1?: string | null; address_line2?: string | null; suburb?: string | null; city?: string | null; province?: string | null; postal_code?: string | null; country?: string | null };
 }) {
   const [state, action] = useActionState<ActionState, FormData>(saveSupplierAction, null);
   return (
@@ -126,6 +126,18 @@ export function SupplierForm({
           Phone / WhatsApp
           <input name="phone" inputMode="tel" defaultValue={supplier?.phone ?? ""} className={inputCls} />
         </label>
+        <label className={labelCls}>Supplier type
+          <select name="supplier_type" defaultValue={supplier?.supplier_type ?? "retailer"} className={inputCls}>
+            <option value="retailer">Retailer / shop</option><option value="manufacturer">Manufacturer</option><option value="wholesaler">Wholesaler</option><option value="marketplace_seller">Marketplace seller</option><option value="service_provider">Service / repair provider</option><option value="other">Other</option>
+          </select>
+        </label>
+        <label className={labelCls}>Address line 1<input name="address_line1" defaultValue={supplier?.address_line1 ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>Address line 2<input name="address_line2" defaultValue={supplier?.address_line2 ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>Suburb<input name="suburb" defaultValue={supplier?.suburb ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>City<input name="city" defaultValue={supplier?.city ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>Province<input name="province" defaultValue={supplier?.province ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>Postal code<input name="postal_code" defaultValue={supplier?.postal_code ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>Country<input name="country" defaultValue={supplier?.country ?? "South Africa"} className={inputCls} /></label>
         <label className={`${labelCls} sm:col-span-2`}>
           Website
           <input name="website" defaultValue={supplier?.website ?? ""} className={inputCls} placeholder="https://" />

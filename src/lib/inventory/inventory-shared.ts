@@ -5,6 +5,19 @@
 
 export type Unit = "m" | "sheet" | "roll" | "ml" | "g" | "kg" | "unit";
 
+export type InventoryClassification =
+  | "raw_material"
+  | "consumable"
+  | "reusable_accessory"
+  | "equipment_asset";
+
+export const INVENTORY_CLASSIFICATIONS: { value: InventoryClassification; label: string; help: string }[] = [
+  { value: "raw_material", label: "Raw material", help: "Material that becomes part of a customer product (vinyl, HTV, transfer film)." },
+  { value: "consumable", label: "Consumable / replacement part", help: "Used up or replaced over time (blades, pens, tape, cleaning supplies)." },
+  { value: "reusable_accessory", label: "Reusable accessory", help: "Reusable tools and attachments (mats, scrapers, brayers, weeding tools)." },
+  { value: "equipment_asset", label: "Equipment / fixed asset", help: "A machine or durable asset; dedicated equipment records are planned for Phase 2." },
+];
+
 export const UNITS: { value: Unit; label: string; short: string }[] = [
   { value: "m", label: "Metres", short: "m" },
   { value: "sheet", label: "Sheets", short: "sheets" },

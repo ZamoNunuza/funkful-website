@@ -92,6 +92,7 @@ export default async function MaterialPage({
           )}
           <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-black/10 pt-4 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-neutral-600">Brand</dt><dd className="font-bold">{material.brand?.name}</dd></div>
+            <div><dt className="text-xs text-neutral-600">Classification</dt><dd className="font-bold">{material.item_classification.replaceAll("_", " ")}</dd></div>
             <div><dt className="text-xs text-neutral-600">Type</dt><dd className="font-bold">{material.type?.name ?? "—"}</dd></div>
             <div><dt className="text-xs text-neutral-600">Width</dt><dd className="font-bold">{material.width_mm ? `${material.width_mm} mm` : "—"}</dd></div>
             <div><dt className="text-xs text-neutral-600">Last price</dt><dd className="font-bold">{material.last_cost_cents ? `${formatRand(material.last_cost_cents)} / ${material.unit === "unit" ? "item" : material.unit}` : "—"}</dd></div>
@@ -99,6 +100,8 @@ export default async function MaterialPage({
             <div><dt className="text-xs text-neutral-600">Finish</dt><dd className="font-bold">{material.finish ?? "—"}</dd></div>
             <div><dt className="text-xs text-neutral-600">Roll / pack size</dt><dd className="font-bold">{material.roll_length ? formatQty(material.roll_length, material.unit) : material.size_label ?? "—"}</dd></div>
             <div><dt className="text-xs text-neutral-600">Manufacturer barcode</dt><dd className="font-bold">{material.external_barcode ?? "—"}</dd></div>
+            <div><dt className="text-xs text-neutral-600">Purchase conversion</dt><dd className="font-bold">{material.purchase_unit_label ? `1 ${material.purchase_unit_label} = ${material.purchase_unit_factor} ${material.unit}` : `1 ${material.unit} = 1 ${material.unit}`}</dd></div>
+            <div className="col-span-2"><dt className="text-xs text-neutral-600">Compatible machines</dt><dd className="font-bold">{material.compatible_machine_models.length ? material.compatible_machine_models.join(", ") : "Not specified / universal"}</dd></div>
           </dl>
         </Card>
 

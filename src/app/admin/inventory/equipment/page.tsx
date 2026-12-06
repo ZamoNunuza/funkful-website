@@ -1,0 +1,18 @@
+import { getLookups, listEquipment, listEquipmentMaintenance } from "@/lib/inventory/inventory";
+import { EquipmentForm, MaintenanceForm } from "../equipment-forms";
+import { Card, PageHeader, formatDate } from "../ui";
+
+const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
+
+export default async function EquipmentPage() {
+  const [equipment, maintenance, lookups] = await Promise.all([listEquipment(), listEquipmentMaintenance(), getLookups()]);
+  return <>
+    <PageHeader title="Equipment register" subtitle="Track durable equipment separately from consumable stock, including its purchase source, warranty, condition and service history." />
+    <Card><h2 className="mb-4 text-lg font-black">Register equipment</h2><EquipmentForm suppliers={lookups.suppliers.filter(s => s.is_active)} /></Card>
+    <Card className="mt-5"><h2 className="mb-4 text-lg font-black">Equipment owned ({equipment.length})</h2>
+      {equipment.length ? <div className="space-y-3">{equipment.map(e => <details key={e.id} className="rounded-2xl border border-black/10 p-4"><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span><strong>{e.name}</strong><span className="ml-2 text-xs text-neutral-500">{e.asset_code}</span><span className="block text-xs text-neutral-600">{[e.brand,e.model,e.serial_number ? `S/N ${e.serial_number}` : null].filter(Boolean).join(" · ")}</span></span><span className="text-sm font-bold">{e.status.replaceAll("_"," ")}</span></summary><div className="mt-3 grid gap-2 text-sm sm:grid-cols-2"><p>Purchased from: <strong>{e.purchase_source || e.supplier?.name || "Not recorded"}</strong></p><p>Purchase date: <strong>{e.purchase_date ? formatDate(e.purchase_date) : "Not recorded"}</strong></p><p>Purchase price: <strong>{money(e.purchase_price_cents)}</strong></p><p>Order / invoice: <strong>{[e.order_reference,e.invoice_number].filter(Boolean).join(" · ") || "Not recorded"}</strong></p><p>Warranty: <strong>{e.warranty_start ? formatDate(e.warranty_start) : "—"} to {e.warranty_end ? formatDate(e.warranty_end) : "—"}</strong></p><p>Condition / location: <strong>{e.condition.replaceAll("_"," ")} · {e.location || "Not recorded"}</strong></p>{e.purchase_url ? <p><a className="underline font-bold" href={e.purchase_url} target="_blank" rel="noreferrer">Open purchase page</a></p> : null}{e.receipt_url ? <p><a className="underline font-bold" href={e.receipt_url} target="_blank" rel="noreferrer">Open receipt / proof</a></p> : null}{e.notes ? <p className="sm:col-span-2">Notes: {e.notes}</p> : null}</div></details>)}</div> : <p className="text-sm text-neutral-600">No equipment registered yet.</p>}
+    </Card>
+    <Card className="mt-5"><h2 className="mb-4 text-lg font-black">Record maintenance or repair</h2><MaintenanceForm equipment={equipment.map(e => ({id:e.id,asset_code:e.asset_code,name:e.name}))} suppliers={lookups.suppliers.filter(s => s.is_active)} /></Card>
+    <Card className="mt-5"><h2 className="mb-4 text-lg font-black">Maintenance history</h2>{maintenance.length ? <ul className="divide-y divide-black/10">{maintenance.map((m) => <li key={m.id} className="py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{m.equipment?.name ?? "Equipment"} · {String(m.maintenance_type).replaceAll("_"," ")}</strong><span>{formatDate(m.performed_at)}</span></div><p>{m.description}</p><p className="text-xs text-neutral-600">{m.supplier?.name ?? "No provider"} · {money(m.cost_cents)}{m.next_due_date ? ` · Next due ${formatDate(m.next_due_date)}` : ""}{m.reference ? ` · ${m.reference}` : ""}</p></li>)}</ul> : <p className="text-sm text-neutral-600">No maintenance records yet.</p>}</Card>
+  </>;
+}

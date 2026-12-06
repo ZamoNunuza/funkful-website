@@ -149,32 +149,35 @@ export default async function OriginalsPage() {
       <div className="max-w-295 mx-auto px-8 pt-4 text-xs text-neutral-500">
         <Link href="/">Home</Link> / <span className="text-black font-medium">Funkful Originals</span>
       </div>
-      <section style={{ background: brands.funkful.accent }} className="mt-4 py-11 md:py-14">
-        <div className="max-w-295 mx-auto px-8 grid md:grid-cols-[220px_1fr] gap-10 items-center">
-          <Image src={brands.funkful.logo} alt={brands.funkful.name} width={220} height={220} className="w-full opacity-90" draggable={false} />
-          <div>
-            <span style={{ background: palette.black, color: palette.cream }} className="inline-flex items-center border rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wide mb-4">
+      <section style={{ background: brands.funkful.accent }} className="relative mt-4 overflow-hidden py-12 md:py-18">
+        <div className="mx-auto grid max-w-295 items-center gap-7 px-5 md:grid-cols-[minmax(0,1fr)_220px] md:gap-12 md:px-8">
+          <div className="order-2 md:order-1">
+            <span style={{ background: palette.black, color: palette.cream }} className="mb-4 inline-flex items-center rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em]">
               {brands.funkful.eyebrow}
             </span>
-            <h1 style={{ color: brands.funkful.accentInk }} className="text-4xl md:text-5xl font-black uppercase leading-tight mb-3">
+            <h1 style={{ color: brands.funkful.accentInk }} className="mb-4 max-w-3xl text-[2.55rem] font-black uppercase leading-[0.98] tracking-[-0.035em] md:text-6xl">
               Funkful Originals
             </h1>
-            <p style={{ color: "#4a4438" }} className="text-sm leading-relaxed max-w-lg mb-2">
-              Original designs and fan favourites, printed after you order.
+            <p style={{ color: "#4a4438" }} className="mb-2 max-w-xl text-base font-semibold leading-relaxed md:text-lg">
+              Original designs. Fan favourites. A little more you.
             </p>
-            <p style={{ color: "#4a4438" }} className="text-sm leading-relaxed max-w-lg mb-6">
-              Choose a design, pick your options, then add a name or short message for an additional R50 where personalization is available.
+            <p style={{ color: "#4a4438" }} className="mb-7 max-w-xl text-sm leading-relaxed">
+              Explore made-to-order apparel, mugs and personalised gifts. Pick a design, choose your options and make your next everyday favourite.
             </p>
-            <a href="#catalog" style={{ background: palette.black, color: palette.cream }} className="inline-block font-bold text-xs uppercase tracking-wide px-6 py-4 rounded-full">
-              Shop the Originals
-            </a>
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {[LEAD_TIME_TEXT, `Free delivery on orders of R${FREE_DELIVERY_THRESHOLD}+`, "Add a Scoopful to the same cart"].map((text) => (
-                <li key={text} style={{ background: palette.black, color: palette.cream }} className="rounded-full px-3.5 py-1.5 text-xs font-bold">
-                  {text}
-                </li>
-              ))}
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="#catalog" style={{ background: palette.black, color: palette.cream }} className="inline-flex items-center rounded-full px-6 py-4 text-xs font-bold uppercase tracking-wide transition-transform hover:-translate-y-0.5">
+                Find your favourite <span aria-hidden="true" className="ml-3">↓</span>
+              </a>
+              <span className="text-xs font-semibold" style={{ color: "#4a4438" }}>Optional personalisation on selected designs</span>
+            </div>
+            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-bold" style={{ color: "#4a4438" }}>
+              <li className="flex items-center gap-2"><span aria-hidden="true">✓</span>{LEAD_TIME_TEXT}</li>
+              <li className="flex items-center gap-2"><span aria-hidden="true">✓</span>Free delivery over R{FREE_DELIVERY_THRESHOLD}</li>
+              <li className="flex items-center gap-2"><span aria-hidden="true">✓</span>One cart with Scoopful</li>
             </ul>
+          </div>
+          <div className="order-1 mx-auto flex w-full max-w-47.5 items-center justify-center md:order-2 md:max-w-none">
+            <Image src={brands.funkful.logo} alt={brands.funkful.name} width={220} height={220} priority className="h-auto w-full max-w-47.5 object-contain opacity-95 md:max-w-55" draggable={false} />
           </div>
         </div>
       </section>

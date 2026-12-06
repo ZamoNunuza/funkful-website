@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { getLookups, getOpenLots, listMaterials, lotsByMaterial, statusOf } from "@/lib/inventory/inventory";
-import { formatQty, formatRand, materialTitle, stockStatus } from "@/lib/inventory/inventory-shared";
+import { formatQty, formatRand, INVENTORY_CLASSIFICATIONS, materialTitle, stockStatus } from "@/lib/inventory/inventory-shared";
 import { MaterialThumb } from "../material-photo";
 import { Bar, btnGhost, btnPrimary, EmptyState, PageHeader, StatusPill } from "../ui";
 
 type Search = {
-  q?: string; category?: string; brand?: string; status?: string; inactive?: string;
+  q?: string; category?: string; brand?: string; classification?: string; status?: string; inactive?: string;
   view?: string; sort?: string; page?: string;
 };
 
@@ -31,6 +31,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
   const filtered = all.filter((m) => {
     if (sp.category && m.category_id !== sp.category) return false;
     if (sp.brand && m.brand_id !== sp.brand) return false;
+    if (sp.classification && m.item_classification !== sp.classification) return false;
     if (sp.status === "attention" && statusOf(m) === "ok") return false;
     if (sp.status === "ok" && statusOf(m) !== "ok") return false;
     return !q || `${materialTitle(m)} ${m.code} ${m.finish ?? ""} ${m.category?.name ?? ""}`.toLowerCase().includes(q);
@@ -100,6 +101,10 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
           <option value="">All brands</option>
           {lookups.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
+        <select name="classification" defaultValue={sp.classification ?? ""} className={selectCls}>
+          <option value="">All classifications</option>
+          {INVENTORY_CLASSIFICATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
         <select name="status" defaultValue={sp.status ?? ""} className={selectCls}>
           <option value="">Any stock level</option>
           <option value="attention">Low or out</option>
@@ -143,7 +148,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
                   <MaterialThumb materialId={m.id} imageKey={m.image_key} title={materialTitle(m)} />
                   <Link href={`/admin/inventory/materials/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl sm:gap-4">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-black uppercase tracking-wider text-black/45">{m.category?.name} · {m.code}</p>
+                      <p className="truncate text-xs font-black uppercase tracking-wider text-black/45">{m.category?.name} · {m.item_classification.replaceAll("_", " ")} · {m.code}</p>
                       <p className="truncate text-base font-black">{materialTitle(m)}</p>
                       <p className="truncate text-xs text-neutral-600">
                         {[m.finish, m.width_mm ? `${m.width_mm} mm wide` : null, m.size_label].filter(Boolean).join(" · ") || "—"}

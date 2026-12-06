@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { UNITS, type Unit } from "@/lib/inventory/inventory-shared";
+import { INVENTORY_CLASSIFICATIONS, UNITS, type InventoryClassification, type Unit } from "@/lib/inventory/inventory-shared";
 import type { Material } from "@/lib/inventory/inventory";
 import { saveMaterialAction, type ActionState } from "./actions";
 import { FormMessage, SubmitButton } from "./form-bits";
@@ -27,6 +27,7 @@ export default function MaterialForm({
   const [state, action] = useActionState<ActionState, FormData>(saveMaterialAction, null);
   const [categoryId, setCategoryId] = useState(material?.category_id ?? "");
   const [unit, setUnit] = useState<Unit>(material?.unit ?? "m");
+  const [classification, setClassification] = useState<InventoryClassification>(material?.item_classification ?? "raw_material");
 
   const defaultBrand = brands.find((b) => b.is_default);
   const visible = <T extends Named>(list: T[], keepId?: string | null) => list.filter((x) => x.is_active || x.id === keepId);
@@ -34,6 +35,17 @@ export default function MaterialForm({
   return (
     <form action={action} className="space-y-5">
       {material ? <input type="hidden" name="id" value={material.id} /> : null}
+
+      <div className="space-y-3 rounded-2xl border border-black/10 bg-[#FAF8F4] p-4">
+        <h2 className="font-black">How Funkful uses this item</h2>
+        <label className={labelCls}>
+          Inventory classification
+          <select name="item_classification" value={classification} onChange={(e) => setClassification(e.target.value as InventoryClassification)} className={inputCls}>
+            {INVENTORY_CLASSIFICATIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-neutral-600">{INVENTORY_CLASSIFICATIONS.find((option) => option.value === classification)?.help}</span>
+        </label>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelCls}>
@@ -110,8 +122,28 @@ export default function MaterialForm({
           {unitLocked ? <input type="hidden" name="unit" value={unit} /> : null}
         </label>
         <label className={labelCls}>
-          Standard roll / pack size ({UNITS.find((u) => u.value === unit)?.short})
+          Typical roll length / material size ({UNITS.find((u) => u.value === unit)?.short})
           <input name="roll_length" type="number" inputMode="decimal" step="any" min="0" defaultValue={material?.roll_length ?? ""} className={inputCls} placeholder="e.g. 25" />
+          <span className="mt-1 block text-xs font-normal text-neutral-600">Reference size for reorder estimates; the conversion below controls stock receiving.</span>
+        </label>
+        <div className="sm:col-span-2 rounded-2xl border border-black/10 p-4">
+          <h3 className="font-black">Purchase unit conversion</h3>
+          <p className="mt-1 text-xs text-neutral-600">Set this when your supplier sells the item in packs, boxes or rolls but Funkful tracks it in another unit. Example: 1 pack contains 10 blades, so track in individual units and enter a factor of 10.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className={labelCls}>
+              Supplier purchase unit
+              <input name="purchase_unit_label" defaultValue={material?.purchase_unit_label ?? ""} className={inputCls} placeholder="e.g. pack, box, roll (optional)" />
+            </label>
+            <label className={labelCls}>
+              Tracking units per purchase unit
+              <input name="purchase_unit_factor" type="number" inputMode="decimal" min="0.0001" step="any" required defaultValue={material?.purchase_unit_factor ?? 1} className={inputCls} />
+            </label>
+          </div>
+        </div>
+        <label className={`${labelCls} sm:col-span-2`}>
+          Compatible machine models (optional)
+          <input name="compatible_machine_models" defaultValue={(material?.compatible_machine_models ?? []).join(", ")} className={inputCls} placeholder="e.g. Cricut Maker 3, Cricut Explore 3, Cricut Joy Xtra" />
+          <span className="mt-1 block text-xs font-normal text-neutral-600">Separate model names with commas. Leave blank if it is universal or compatibility is unknown.</span>
         </label>
         <label className={labelCls}>
           Reorder when stock falls to

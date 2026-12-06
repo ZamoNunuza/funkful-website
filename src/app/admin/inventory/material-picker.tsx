@@ -14,6 +14,8 @@ export interface PickerMaterial {
   unit: Unit;
   onHand: number;
   lastCostCents: number;
+  purchaseUnitLabel: string | null;
+  purchaseUnitFactor: number;
 }
 
 /** Search-or-scan material chooser. Renders a hidden `name` input carrying the chosen material id. */

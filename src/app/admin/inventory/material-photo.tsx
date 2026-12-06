@@ -22,6 +22,11 @@ async function uploadMaterialImage(materialId: string, file: File) {
   const prepared = await prepareMaterialImageUpload(materialId, extension);
   if ("error" in prepared) throw new Error(prepared.error);
 
+  console.info("Inventory browser Storage project:", {
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  bucket: INVENTORY_BUCKET,
+});
+
   // Upload the untouched source plus lightweight derivatives directly to Storage.
   const storage = createClient().storage.from(INVENTORY_BUCKET);
   const originalUpload = await storage.uploadToSignedUrl(
@@ -47,9 +52,23 @@ async function uploadMaterialImage(materialId: string, file: File) {
   ]);
 
   if (displayUpload.error || thumbnailUpload.error) {
-    await storage.remove([prepared.original.path, prepared.full.path, prepared.thumb.path]);
-    throw new Error("Optimized image upload failed. Please try again.");
-  }
+  console.error("Inventory optimized upload failed:", {
+    display: displayUpload.error,
+    thumbnail: thumbnailUpload.error,
+  });
+
+  await storage.remove([
+    prepared.original.path,
+    prepared.full.path,
+    prepared.thumb.path,
+  ]);
+
+  throw new Error(
+    displayUpload.error?.message ??
+    thumbnailUpload.error?.message ??
+    "Optimized image upload failed."
+  );
+}
 
   const saved = await saveMaterialImage(materialId, prepared.key);
   if (saved.error) throw new Error(saved.error);

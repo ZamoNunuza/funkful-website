@@ -16,7 +16,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function InventoryLayout({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-screen" style={{ background: palette.cream, color: palette.black }}>
-      <div className="mx-auto flex max-w-[1280px] flex-col px-5 py-6 pb-28 sm:px-8 md:flex-row md:gap-8 md:py-10">
+      <div className="mx-auto flex max-w-7xl flex-col px-5 py-6 pb-28 sm:px-8 md:flex-row md:gap-8 md:py-10">
         <InventoryNav />
         <div className="min-w-0 flex-1">{children}</div>
       </div>
