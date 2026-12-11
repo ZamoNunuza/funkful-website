@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import { getProductThumbnailUrl } from "@/lib/product-images/paths";
+import { SearchableSelect } from "../../../../components/searchable-select";
 
 type Product = { id: string; name: string; slug: string | null; brand: string; category: string; is_active: boolean };
 type ProductImage = { id: string; product_id: string; image_url: string; alt_text: string | null; is_primary: boolean; sort_order: number };
@@ -178,10 +179,19 @@ export default function ProductImageManager({ products, initialImages }: { produ
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       <aside className="rounded-3xl border border-black/10 bg-[#FAF8F4] p-5">
-        <label className="mb-2 block text-xs font-black uppercase tracking-wide">Product</label>
-        <select value={selectedId} onChange={(event) => chooseProduct(event.target.value)} className="w-full rounded-2xl border border-black/10 bg-white px-3 py-3 text-sm">
-          {products.map((product) => <option key={product.id} value={product.id}>{product.brand} · {product.name}</option>)}
-        </select>
+      <label className="mb-2 block text-xs font-black uppercase tracking-wide">Product</label>
+          <SearchableSelect
+            name="product_id"
+            options={products.map((product) => ({
+              value: product.id,
+              label: `${product.brand} · ${product.name}`,
+            }))}
+            defaultValue={selectedId}
+            placeholder="Search or select a product..."
+            searchPlaceholder="Search products by name or brand..."
+            className="w-full rounded-2xl border border-black/10 bg-white px-3 py-3 text-sm outline-none focus:border-black/30"
+            onValueChange={chooseProduct}
+          />
         {selectedProduct && <div className="mt-5 rounded-2xl bg-white p-4 text-xs"><p className="font-black">{selectedProduct.name}</p><p className="mt-1 text-neutral-500">{selectedProduct.id}</p><p className="mt-3 font-bold">{selectedImages.length} linked image{selectedImages.length === 1 ? "" : "s"}</p></div>}
         <button type="button" onClick={protectExistingImages} disabled={busy} className="mb-5 w-full rounded-2xl border border-black/10 bg-black px-4 py-3 text-left text-white disabled:opacity-50">
           <span className="block text-xs font-black uppercase tracking-wide">Protect existing images</span>

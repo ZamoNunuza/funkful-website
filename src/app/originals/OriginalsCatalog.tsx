@@ -34,6 +34,7 @@ type Product = {
   personalization_max_length: number;
   design_group: string | null;
   sort_order: number;
+  featured?: boolean;
   variantGroups: Group[];
   images: {
     url: string;
@@ -208,8 +209,10 @@ function ScoopfulCta({ slim = false }: { slim?: boolean }) {
 
 export default function OriginalsCatalog({
   products,
+  salesByProductId = {},
 }: {
   products: Product[];
+  salesByProductId?: Record<string, number>;
 }) {
   const { addItem } = useCart();
 
@@ -221,6 +224,21 @@ export default function OriginalsCatalog({
     );
     return [...set].sort((a, b) => rankOf(CATEGORY_ORDER, a) - rankOf(CATEGORY_ORDER, b));
   }, [products]);
+
+  const paidSales = Object.values(salesByProductId).some((quantity) => quantity > 0);
+  const discoveryProducts = useMemo(() => {
+    const ordered = [...products].sort((a, b) => {
+      if (paidSales) {
+        const salesDifference =
+          (salesByProductId[b.id] ?? 0) - (salesByProductId[a.id] ?? 0);
+        if (salesDifference !== 0) return salesDifference;
+      } else if (Boolean(a.featured) !== Boolean(b.featured)) {
+        return a.featured ? -1 : 1;
+      }
+      return a.sort_order - b.sort_order;
+    });
+    return ordered.filter((product) => paidSales ? (salesByProductId[product.id] ?? 0) > 0 : true).slice(0, 4);
+  }, [products, paidSales, salesByProductId]);
 
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
@@ -307,6 +325,7 @@ export default function OriginalsCatalog({
   }
 
   const personalizationFilter = "__personalization__";
+  const drinkwareFilter = "__drinkware__";
 
   const visible = useMemo(() => {
     const categoryProducts =
@@ -315,10 +334,12 @@ export default function OriginalsCatalog({
         : activeCategory === personalizationFilter
           ? products.filter(
               (product) =>
-                product.design_group?.trim().toLowerCase() ===
-                "personalization"
+                product.design_group?.trim().toLowerCase() === "personalization" ||
+                product.allow_personalization
             )
-          : products.filter(
+          : activeCategory === drinkwareFilter
+            ? products.filter((product) => ["mugs", "glassware", "tumblers"].includes(product.category))
+            : products.filter(
               (product) =>
                 product.category === activeCategory &&
                 product.design_group?.trim().toLowerCase() !==
@@ -394,8 +415,116 @@ export default function OriginalsCatalog({
       }));
   }, [visible]);
 
+  const giftPaths = [
+    {
+      label: "Personalised gifts",
+      detail: "Add a name or a personal touch",
+      value: personalizationFilter,
+      available: products.some((product) => product.design_group?.trim().toLowerCase() === "personalization" || product.allow_personalization),
+    },
+    {
+      label: "Drinkware",
+      detail: "Mugs, glassware and tumblers",
+      value: drinkwareFilter,
+      available: categories.some((category) => ["mugs", "glassware", "tumblers"].includes(category)),
+    },
+    {
+      label: "Wearable gifts",
+      detail: "Everyday pieces with personality",
+      value: "apparel",
+      available: categories.includes("apparel"),
+    },
+  ].filter((path) => path.available);
+
+  function chooseGiftPath(value: string) {
+    setActiveCategory(value);
+    setSearch("");
+    document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <>
+      {/* BEST SELLERS / CURATED DISCOVERY */}
+      {discoveryProducts.length > 0 && (
+        <section aria-labelledby="originals-discovery-title" className="mx-auto max-w-295 px-5 pt-12 md:px-8 md:pt-16">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="originals-discovery-title" className="text-2xl font-black uppercase tracking-tight md:text-3xl">
+                {paidSales ? "Best sellers" : products.some((product) => product.featured) ? "Funkful picks" : "Explore Originals"}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-600">
+                {paidSales
+                  ? "The Originals customers have ordered most, based on completed paid orders."
+                  : products.some((product) => product.featured)
+                    ? "A hand-picked starting point while our customer sales history builds."
+                    : "Start with the current Originals collection, arranged in the shop’s display order."}
+              </p>
+            </div>
+            <a href="#catalog" className="text-[10px] font-extrabold uppercase tracking-wide underline underline-offset-4">Explore all Originals</a>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
+            {discoveryProducts.map((product, index) => {
+              const image = product.images.find((item) => item.primary) ?? product.images[0];
+              return (
+                <Link key={product.id} href={product.slug ? `/products/${product.slug}` : "#catalog"} className="group block min-w-0">
+                  <div style={{ backgroundColor: product.swatch || "#F2E7D5" }} className="relative aspect-4/5 overflow-hidden rounded-2xl">
+                    {image ? (
+                      <Image
+                        src={getProductThumbnailUrl(image.url) ?? image.url}
+                        alt={image.alt || product.name}
+                        fill
+                        unoptimized
+                        priority={index < 2}
+                        sizes="(max-width: 767px) 46vw, 23vw"
+                        className="object-contain p-4 transition-transform duration-300 group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <Image src={brands.funkful.logo} alt="Funkful" width={90} height={90} className="absolute inset-0 m-auto object-contain opacity-50" />
+                    )}
+                    <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-wide text-black">
+                      {paidSales ? "Best seller" : product.featured ? "Featured" : "Explore"}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-2 pt-3">
+                    <span className="text-xs font-bold leading-snug group-hover:underline">{product.name}</span>
+                    <span className="shrink-0 text-xs font-black">{product.variantGroups.length ? `From ${money(product.base_price_cents)}` : money(product.base_price_cents)}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* GIFT DISCOVERY */}
+      {giftPaths.length > 0 && (
+        <section aria-labelledby="originals-gift-title" className="mx-auto max-w-295 px-5 pt-14 md:px-8 md:pt-20">
+          <div className="mb-5 max-w-2xl">
+            <h2 id="originals-gift-title" className="text-2xl font-black uppercase tracking-tight md:text-3xl">Gifts for every kind of moment</h2>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+              Shopping for a birthday, anniversary or celebration? Start with a personal touch, a favourite drinkware piece or something to wear.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {giftPaths.map((path) => (
+              <button
+                key={path.value}
+                type="button"
+                aria-pressed={activeCategory === path.value}
+                onClick={() => chooseGiftPath(path.value)}
+                className="originals-gift-path group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-black/10 bg-white px-5 py-4 text-left transition hover:border-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2"
+              >
+                <span>
+                  <span className="block text-sm font-extrabold">{path.label}</span>
+                  <span className="mt-1 block text-xs text-neutral-500">{path.detail}</span>
+                </span>
+                <span aria-hidden="true" className="text-xl transition-transform group-hover:translate-x-1">→</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* CATEGORY FILTERS */}
       <div
         style={{
@@ -417,7 +546,7 @@ export default function OriginalsCatalog({
               />
             </label>
             <div className="flex gap-2 overflow-x-auto pb-1 md:pb-0" aria-label="Filter Originals by category">
-              {["all", ...categories, personalizationFilter].map((category) => (
+              {["all", ...categories, ...(categories.some((category) => ["mugs", "glassware", "tumblers"].includes(category)) ? [drinkwareFilter] : []), personalizationFilter].map((category) => (
                 <button
                   key={category}
                   type="button"
@@ -438,7 +567,9 @@ export default function OriginalsCatalog({
                     ? "All Originals"
                     : category === personalizationFilter
                       ? "Personalised"
-                      : categoryLabel(category)}
+                      : category === drinkwareFilter
+                        ? "Drinkware"
+                        : categoryLabel(category)}
                 </button>
               ))}
             </div>
@@ -534,6 +665,10 @@ export default function OriginalsCatalog({
                         product.images.find(
                           (image) => image.primary
                         ) ?? product.images[0];
+                      const secondaryImage =
+                        product.images.find((image) => image !== primaryImage) ?? null;
+                      const showSecondary =
+                        Boolean(secondaryImage) && !imageErrors[`${product.id}:secondary`];
 
                       const showFallback =
                         !primaryImage || imageErrors[product.id];
@@ -563,7 +698,7 @@ export default function OriginalsCatalog({
                                 fill
                                 unoptimized
                                 priority={groupIndex === 0 && productIndex < 3}
-                                className="z-[1] object-contain p-7 drop-shadow-[0_12px_16px_rgba(0,0,0,0.12)] transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+                                className="z-1 object-contain p-7 drop-shadow-[0_12px_16px_rgba(0,0,0,0.12)] transition-transform duration-500 ease-out group-hover:scale-[1.035]"
                                 sizes="(max-width: 639px) 92vw, (max-width: 1023px) 46vw, 360px"
                                 onError={() =>
                                   setImageErrors((prev) => ({
@@ -579,6 +714,22 @@ export default function OriginalsCatalog({
                                 width={90}
                                 height={90}
                                 className="object-contain opacity-50"
+                              />
+                            )}
+                            {showSecondary && secondaryImage && !showFallback && (
+                              <Image
+                                src={getProductThumbnailUrl(secondaryImage.url) ?? secondaryImage.url}
+                                alt={secondaryImage.alt ?? `${product.name} alternate view`}
+                                fill
+                                unoptimized
+                                sizes="(max-width: 639px) 92vw, (max-width: 1023px) 46vw, 360px"
+                                className="z-2 object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100"
+                                onError={() =>
+                                  setImageErrors((prev) => ({
+                                    ...prev,
+                                    [`${product.id}:secondary`]: true,
+                                  }))
+                                }
                               />
                             )}
 
@@ -610,7 +761,11 @@ export default function OriginalsCatalog({
                             <div className="flex items-start justify-between gap-3 mb-1.5">
                               <div>
                                 <h3 className="text-sm font-bold">
-                                  {product.name}
+                                  {product.slug ? (
+                                    <Link href={`/products/${product.slug}`} className="hover:underline underline-offset-4">
+                                      {product.name}
+                                    </Link>
+                                  ) : product.name}
                                 </h3>
                               </div>
 
@@ -657,10 +812,15 @@ export default function OriginalsCatalog({
                                                 [group.name]: option.label,
                                               },
                                             }))}
-                                            className={`group/swatch flex min-w-12 flex-col items-center gap-1 rounded-xl px-1.5 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 ${isSelected ? "bg-neutral-100" : "hover:bg-neutral-50"}`}
+                                            className={`swatch-option group/swatch flex min-w-12 flex-col items-center gap-1 rounded-xl px-1.5 py-1.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8741F]/50 focus-visible:ring-offset-2 ${
+                                                isSelected
+                                                  ? "bg-[#F8F1E6]"
+                                                  : "hover:bg-[#FFF4E8]"
+                                              }`}
                                           >
                                             <span
-                                              className={`relative block h-7 w-7 rounded-full border ${isSelected ? "border-black ring-2 ring-black ring-offset-2" : "border-black/15 group-hover/swatch:border-black/50"}`}
+                                              className={`relative block h-7 w-7 rounded-full border transition-all duration-200 ${isSelected
+                                                ? "border-[#D8741F] ring-2 ring-[#D8741F]/60 ring-offset-2" : "border-black/15 group-hover/swatch:border-[#D8741F]/60 group-hover/swatch:scale-110" }`}
                                               style={{ background: colour ?? "linear-gradient(135deg, #e7e5e4 0%, #cfcac2 100%)" }}
                                             >
                                               {!colour && <span className="absolute inset-0 grid place-items-center text-[8px] font-bold text-neutral-600">?</span>}
@@ -694,7 +854,11 @@ export default function OriginalsCatalog({
                                                 [group.name]: option.label,
                                               },
                                             }))}
-                                            className={`min-h-9 rounded-full border px-3 py-2 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 ${isSelected ? "border-black bg-black text-white" : "border-black/15 bg-white text-neutral-700 hover:border-black/50"}`}
+                                            className={`min-h-9 rounded-full border px-3 py-2 text-[10px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8741F]/50 focus-visible:ring-offset-2 ${
+                                              isSelected
+                                                ? "border-[#D8741F] bg-[#D8741F] text-white"
+                                                : "border-black/15 bg-white text-neutral-700 hover:border-[#D8741F]/60 hover:bg-[#FFF4E8] hover:text-neutral-900"
+                                            }`}
                                           >
                                             {option.label}
                                             {option.priceDeltaCents !== 0 && (

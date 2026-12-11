@@ -28,6 +28,9 @@ function friendly(error: { message: string } | null, fallback: string): string {
   const known = [
     "Only ", "Quantity must", "Add at least", "Add a note", "Invalid reason", "Adjustment cannot",
     "This stock count", "Counted quantity", "Price cannot", "Material not found",
+    "Cannot reduce", "Insufficient available stock", "Only paid", "No active product material recipes",
+    "Actual usage", "Production usage", "Record actual", "Purchase link", "Receipt link", "A historical purchase line",
+    "New purchase lines", "Usage and wastage", "Reserve materials",
   ];
   if (known.some((k) => error.message.startsWith(k))) return error.message;
   if (error.message.includes("duplicate key")) return "That value already exists.";
@@ -479,4 +482,151 @@ export async function saveMaintenanceAction(_prev: ActionState, fd: FormData): P
   if (error) return { error: friendly(error, "Could not save maintenance record.") };
   revalidatePath(`${NEXT_PATH}/equipment`);
   return { ok: "Maintenance record saved." };
+}
+
+// ---------------------------------------------------------- purchase editing
+
+export async function updatePurchaseAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const purchaseId = str(fd, "purchase_id");
+  if (!isUuid(purchaseId)) return { error: "Invalid purchase." };
+  const moneyCents = (key: string) => {
+    const raw = str(fd, key);
+    if (!raw) return null;
+    const amount = Number(raw);
+    return Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) : Number.NaN;
+  };
+  const subtotal = moneyCents("subtotal");
+  const shipping = moneyCents("shipping_cost") ?? 0;
+  if ((subtotal !== null && !Number.isFinite(subtotal)) || !Number.isFinite(shipping)) return { error: "Enter valid non-negative purchase amounts." };
+  const purchaseUrl = optStr(fd, "purchase_url");
+  const receiptUrl = optStr(fd, "receipt_url");
+  for (const [label, url] of [["Purchase link", purchaseUrl], ["Receipt link", receiptUrl]] as const) {
+    if (url && !/^https?:\/\//i.test(url)) return { error: `${label} must start with http:// or https://.` };
+  }
+  const lineKeys = fd.getAll("line_key").map(String);
+  const lotIds = fd.getAll("lot_id").map(String);
+  const materialIds = fd.getAll("material_id").map(String);
+  const quantities = fd.getAll("quantity").map(String);
+  const costs = fd.getAll("unit_cost").map(String);
+  const labels = fd.getAll("lot_label").map(String);
+  const removed = new Set(fd.getAll("remove_line").map(String));
+  const lines: Record<string, unknown>[] = [];
+  for (let i = 0; i < lineKeys.length; i++) {
+    if (removed.has(lineKeys[i]) && !lotIds[i]) continue;
+    if (!isUuid(materialIds[i])) return { error: `Line ${i + 1}: choose a material.` };
+    const qty = Number(quantities[i]);
+    const cost = Number(costs[i] || 0);
+    if (!Number.isFinite(qty) || qty < 0 || !Number.isFinite(cost) || cost < 0) return { error: `Line ${i + 1}: enter a valid quantity and unit cost.` };
+    if (removed.has(lineKeys[i])) {
+      if (!lotIds[i]) continue;
+      lines.push({ lot_id: lotIds[i], material_id: materialIds[i], quantity: 0, unit_cost_cents: Math.round(cost * 10000) / 100, lot_label: labels[i] || null });
+    } else {
+      if (qty <= 0) return { error: `Line ${i + 1}: quantity must be greater than zero, or select Remove line.` };
+      lines.push({ lot_id: lotIds[i] || null, material_id: materialIds[i], quantity: Math.round(qty * 1000) / 1000, unit_cost_cents: Math.round(cost * 10000) / 100, lot_label: labels[i] || null });
+    }
+  }
+  // Header-only purchases are valid (for example equipment purchases registered separately).
+  const supplierId = str(fd, "supplier_id");
+  const { error } = await createAdminClient().rpc("inv_edit_purchase", {
+    p_purchase_id: purchaseId,
+    p_actor: user.email ?? "unknown",
+    p_change_reason: str(fd, "change_reason"),
+    p_header: {
+      supplier_id: isUuid(supplierId) ? supplierId : null,
+      invoice_number: str(fd, "invoice_number"), purchase_date: str(fd, "purchase_date"),
+      source_name: str(fd, "source_name"), source_channel: str(fd, "source_channel"),
+      order_reference: str(fd, "order_reference"), purchase_url: purchaseUrl,
+      receipt_url: receiptUrl, payment_method: str(fd, "payment_method"),
+      subtotal_cents: subtotal, shipping_cost_cents: shipping,
+      tracking_number: str(fd, "tracking_number"), notes: str(fd, "notes"),
+    },
+    p_lines: lines,
+  });
+  if (error) return { error: friendly(error, "Could not update this purchase. Check whether any stock has already been used.") };
+  refresh();
+  revalidatePath(`${NEXT_PATH}/purchases`);
+  revalidatePath(`${NEXT_PATH}/purchases/${purchaseId}`);
+  return { ok: "Purchase updated. Stock corrections and the audit record have been saved." };
+}
+
+// ------------------------------------------------------------- product BOM
+
+export async function saveBomAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const productId = str(fd, "product_id");
+  const materialId = str(fd, "material_id");
+  const quantity = Number(str(fd, "quantity_per_unit"));
+  const waste = Number(str(fd, "waste_percent") || 0);
+  if (!productId) return { error: "Choose a product." };
+  if (!isUuid(materialId)) return { error: "Choose a material." };
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(waste) || waste < 0 || waste > 100) return { error: "Enter a positive quantity and wastage between 0 and 100%." };
+  const id = str(fd, "id");
+  const row = {
+    product_id: productId, material_id: materialId,
+    quantity_per_unit: Math.round(quantity * 10000) / 10000,
+    waste_percent: Math.round(waste * 1000) / 1000,
+    notes: optStr(fd, "notes"), is_active: true,
+  };
+  const admin = createAdminClient();
+  const { error } = id
+    ? isUuid(id) ? await admin.from("inv_product_bom").update(row).eq("id", id) : { error: { message: "Invalid recipe line." } }
+    : await admin.from("inv_product_bom").upsert(row, { onConflict: "product_id,material_id" });
+  if (error) return { error: friendly(error, "Could not save this product recipe.") };
+  refresh(); revalidatePath(`${NEXT_PATH}/bom`);
+  return { ok: "Product recipe saved." };
+}
+
+export async function toggleBomAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const id = str(fd, "id");
+  if (!isUuid(id)) return { error: "Invalid recipe line." };
+  const { error } = await createAdminClient().from("inv_product_bom").update({ is_active: str(fd, "active") === "true" }).eq("id", id);
+  if (error) return { error: friendly(error, "Could not update this recipe line.") };
+  refresh(); revalidatePath(`${NEXT_PATH}/bom`);
+  return { ok: "Recipe updated." };
+}
+
+// --------------------------------------------------------- order production
+
+export async function reserveOrderMaterialsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const orderId = str(fd, "order_id");
+  if (!isUuid(orderId)) return { error: "Invalid order." };
+  const { data, error } = await createAdminClient().rpc("inv_reserve_order_materials", { p_order_id: orderId, p_actor: user.email ?? "unknown" });
+  if (error) return { error: friendly(error, "Could not reserve production materials. Check the product recipes and available stock.") };
+  revalidatePath(`/admin/orders/${orderId}`); revalidatePath(NEXT_PATH);
+  return { ok: `Reserved ${Number(data ?? 0)} material line(s) for production.` };
+}
+
+export async function completeOrderProductionAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const orderId = str(fd, "order_id");
+  if (!isUuid(orderId)) return { error: "Invalid order." };
+  const itemIds = fd.getAll("order_item_id").map(String);
+  const materialIds = fd.getAll("material_id").map(String);
+  const used = fd.getAll("quantity_used").map(String);
+  const wasted = fd.getAll("quantity_wasted").map(String);
+  const notes = fd.getAll("usage_note").map(String);
+  const lines = itemIds.map((order_item_id, i) => ({
+    order_item_id, material_id: materialIds[i], quantity_used: Number(used[i] || 0),
+    quantity_wasted: Number(wasted[i] || 0), note: notes[i] || null,
+  }));
+  if (!lines.length) return { error: "No reserved material lines were submitted. Refresh the order and try again." };
+  const { data, error } = await createAdminClient().rpc("inv_complete_order_production", {
+    p_order_id: orderId, p_actor: user.email ?? "unknown", p_lines: lines, p_notes: str(fd, "notes") || null,
+  });
+  if (error) return { error: friendly(error, "Could not complete production. Check the quantities against reserved stock.") };
+  revalidatePath(`/admin/orders/${orderId}`); revalidatePath(NEXT_PATH);
+  return { ok: `Production completed for ${Number(data ?? 0)} material line(s). Actual usage and wastage have been deducted.` };
+}
+
+export async function releaseOrderMaterialsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const orderId = str(fd, "order_id");
+  if (!isUuid(orderId)) return { error: "Invalid order." };
+  const { data, error } = await createAdminClient().rpc("inv_release_order_materials", { p_order_id: orderId, p_actor: user.email ?? "unknown", p_note: str(fd, "notes") || null });
+  if (error) return { error: friendly(error, "Could not release the reservations.") };
+  revalidatePath(`/admin/orders/${orderId}`); revalidatePath(NEXT_PATH);
+  return { ok: `Released ${Number(data ?? 0)} reserved material line(s).` };
 }

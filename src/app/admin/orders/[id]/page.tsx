@@ -16,6 +16,8 @@ import { Card, CardTitle, StatusBadge } from "@/components/account/ui";
 import FulfilmentPanel from "../fulfilment-panel";
 import RetryNotificationButton from "../retry-notification-button";
 import RefundPanel from "../refund-panel";
+import ProductionPanel from "../production-panel";
+import { getOrderProduction } from "@/lib/inventory/inventory";
 
 export const metadata = { title: "Order | Funkful admin", robots: { index: false, follow: false } };
 
@@ -56,7 +58,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   await requireAdmin(`/admin/orders/${id}`);
 
   const admin = createAdminClient();
-  const [orderResult, itemsResult, eventsResult, notificationsResult] = await Promise.all([
+  const [orderResult, itemsResult, eventsResult, notificationsResult, productionResult] = await Promise.all([
     admin.from("orders").select("*").eq("id", id).maybeSingle(),
     admin
       .from("order_items")
@@ -72,6 +74,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       .select("id, event_type, notification_type, status, provider, attempts, error_message, sent_at, created_at")
       .eq("order_id", id)
       .order("created_at", { ascending: false }),
+    getOrderProduction(id),
   ]);
 
   if (!orderResult.data) notFound();
@@ -80,6 +83,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   // If the migration hasn't been run yet this simply comes back empty.
   const events = (eventsResult.data ?? []) as EventRow[];
   const notifications = (notificationsResult.data ?? []) as NotificationRow[];
+  const production = productionResult;
 
   const meta = orderStatusMeta(order.status, order.payment_status);
   const stage = orderStage(order.status, order.payment_status);
@@ -95,7 +99,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
   return (
     <main style={{ background: palette.cream, color: palette.black }} className="min-h-screen">
-      <div className="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-6">
+      <div className="max-w-275 mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-6">
         <div>
           <Link href="/admin/orders" className="text-xs font-bold uppercase underline">
             ← All orders
@@ -123,7 +127,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                         <p className="font-bold text-sm">{item.product_name}</p>
                         {item.variant && <p className="text-xs text-neutral-500 mt-1 wrap-break-words">{item.variant}</p>}
                         {item.personalization_text && !item.variant?.includes(item.personalization_text) && (
-                          <p className="text-xs text-neutral-500 mt-1 break-words">Personalization: “{item.personalization_text}”</p>
+                          <p className="text-xs text-neutral-500 mt-1 wrap-break-word">Personalization: “{item.personalization_text}”</p>
                         )}
                         <p className="text-xs text-neutral-500 mt-1">
                           Qty {item.quantity} × {formatRands(item.unit_price_cents)}
@@ -138,6 +142,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 <span>Total (incl. {order.shipping_cents ? formatRands(order.shipping_cents) : "free"} shipping)</span>
                 <span>{formatRands(order.total_cents)}</span>
               </div>
+            </Card>
+
+            <Card>
+              <ProductionPanel orderId={order.id} orderNumber={order.order_number} orderStatus={order.status} paymentStatus={order.payment_status} production={production.production} reservations={production.reservations} usage={production.usage} />
             </Card>
 
             <Card>

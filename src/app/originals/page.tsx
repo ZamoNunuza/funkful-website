@@ -35,6 +35,7 @@ type ProductRow = {
   personalization_max_length: number;
   design_group: string | null;
   sort_order: number;
+  featured: boolean;
 };
 
 type VariantRow = {
@@ -76,7 +77,7 @@ export default async function OriginalsPage() {
   const { data: products, error: productsError } = await supabase
     .from("products")
     .select(
-      "id,brand,category,product_type,name,slug,description,base_price_cents,swatch,badge,personalization_prompt,allow_personalization,personalization_price_delta_cents,personalization_max_length,design_group,sort_order"
+      "id,brand,category,product_type,name,slug,description,base_price_cents,swatch,badge,personalization_prompt,allow_personalization,personalization_price_delta_cents,personalization_max_length,design_group,sort_order,featured"
     )
     .like("id", "original-%")
     .eq("is_active", true)
@@ -90,23 +91,55 @@ export default async function OriginalsPage() {
   const originalProducts = (products ?? []) as ProductRow[];
   const productIds = originalProducts.map((product) => product.id);
 
-  const [{ data: variants, error: variantsError }, { data: images, error: imagesError }] =
-    productIds.length
-      ? await Promise.all([
-          supabase
-            .from("product_variants")
-            .select("product_id,group_name,option_name,price_delta_cents,sort_order")
-            .in("product_id", productIds)
-            .eq("is_active", true)
-            .order("sort_order"),
-          admin
-            .from("product_images")
-            .select("product_id,image_url,alt_text,is_primary,sort_order")
-            .in("product_id", productIds)
-            .order("is_primary", { ascending: false })
-            .order("sort_order"),
-        ])
-      : [{ data: [], error: null }, { data: [], error: null }];
+  // Best-seller ranking is based only on paid order items. If the sales query
+  // is unavailable or there is no paid history yet, the client uses curated
+  // featured/catalogue ordering without labelling it as a sales ranking.
+  const salesQuery = productIds.length
+    ? admin
+        .from("order_items")
+        .select("product_id,quantity,orders!inner(payment_status)")
+        .in("product_id", productIds)
+        .eq("orders.payment_status", "paid")
+    : Promise.resolve({ data: [], error: null });
+
+  const supportingDataQuery = productIds.length
+    ? Promise.all([
+        supabase
+          .from("product_variants")
+          .select("product_id,group_name,option_name,price_delta_cents,sort_order")
+          .in("product_id", productIds)
+          .eq("is_active", true)
+          .order("sort_order"),
+        admin
+          .from("product_images")
+          .select("product_id,image_url,alt_text,is_primary,sort_order")
+          .in("product_id", productIds)
+          .order("is_primary", { ascending: false })
+          .order("sort_order"),
+      ])
+    : Promise.resolve([
+        { data: [], error: null },
+        { data: [], error: null },
+      ] as const);
+
+  const [
+    { data: salesRows, error: salesError },
+    [{ data: variants, error: variantsError }, { data: images, error: imagesError }],
+  ] = await Promise.all([salesQuery, supportingDataQuery]);
+
+  if (salesError) {
+    console.warn("Originals sales ranking unavailable; using curated catalogue order:", salesError.message);
+  }
+
+  const salesByProductId: Record<string, number> = {};
+  if (!salesError) {
+    for (const row of salesRows ?? []) {
+      const productId = String(row.product_id ?? "");
+      if (!productId) continue;
+      salesByProductId[productId] =
+        (salesByProductId[productId] ?? 0) + Number(row.quantity ?? 0);
+    }
+  }
 
   if (variantsError || imagesError) {
     const error = variantsError ?? imagesError;
@@ -181,7 +214,7 @@ export default async function OriginalsPage() {
           </div>
         </div>
       </section>
-      <OriginalsCatalog products={catalog} />
+      <OriginalsCatalog products={catalog} salesByProductId={salesByProductId} />
     </main>
   );
 }

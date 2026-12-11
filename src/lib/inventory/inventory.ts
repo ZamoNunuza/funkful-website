@@ -294,7 +294,7 @@ export async function listEquipmentMaintenance(limit = 100) {
 export async function getPurchaseHistory() {
   const admin = createAdminClient();
   const { data, error } = await admin.from("inv_purchases")
-    .select("*, supplier:inv_suppliers(id,name), lots:inv_stock_lots(id,lot_label,received_qty,unit_cost_cents,material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name)) )")
+    .select("*, supplier:inv_suppliers(id,name), equipment:inv_equipment(id,asset_code,name), lots:inv_stock_lots(id,lot_label,received_qty,remaining_qty,unit_cost_cents,is_voided,material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name)) )")
     .order("purchase_date", { ascending: false }).limit(1000);
   if (error) fail(error, "purchase history");
   return (data ?? []).map((row) => ({
@@ -304,4 +304,52 @@ export async function getPurchaseHistory() {
     total_cost_cents: row.total_cost_cents == null ? null : num(row.total_cost_cents),
     lots: (row.lots ?? []).map((lot: Record<string, unknown>) => ({ ...lot, received_qty: num(lot.received_qty), unit_cost_cents: num(lot.unit_cost_cents) })),
   }));
+}
+
+export async function getPurchaseById(id: string) {
+  const admin = createAdminClient();
+  const [purchase, edits] = await Promise.all([
+    admin.from("inv_purchases").select("*, supplier:inv_suppliers(id,name), equipment:inv_equipment(id,asset_code,name), lots:inv_stock_lots(id,material_id,lot_label,received_qty,remaining_qty,unit_cost_cents,is_voided,material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name)))").eq("id", id).maybeSingle(),
+    admin.from("inv_purchase_edits").select("id,actor,change_reason,created_at,before_header,after_header").eq("purchase_id", id).order("created_at", { ascending: false }).limit(50),
+  ]);
+  if (purchase.error) fail(purchase.error, "purchase");
+  if (edits.error) fail(edits.error, "purchase edit history");
+  if (!purchase.data) return null;
+  return {
+    ...purchase.data,
+    subtotal_cents: purchase.data.subtotal_cents == null ? null : num(purchase.data.subtotal_cents),
+    shipping_cost_cents: num(purchase.data.shipping_cost_cents),
+    total_cost_cents: purchase.data.total_cost_cents == null ? null : num(purchase.data.total_cost_cents),
+    lots: (purchase.data.lots ?? []).map((lot: Record<string, unknown>) => ({ ...lot, received_qty: num(lot.received_qty), remaining_qty: num(lot.remaining_qty), unit_cost_cents: num(lot.unit_cost_cents) })),
+    edits: edits.data ?? [],
+  };
+}
+
+export async function getProductBom() {
+  const admin = createAdminClient();
+  const [bom, products, materials] = await Promise.all([
+    admin.from("inv_product_bom").select("*, product:products(id,name,product_type), material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name))").order("product_id").order("created_at"),
+    admin.from("products").select("id,name,product_type,is_active").eq("is_active", true).order("name"),
+    listMaterials({ includeInactive: false }),
+  ]);
+  if (bom.error) fail(bom.error, "product recipes");
+  if (products.error) fail(products.error, "products for recipes");
+  return { bom: bom.data ?? [], products: products.data ?? [], materials };
+}
+
+export async function getOrderProduction(orderId: string) {
+  const admin = createAdminClient();
+  const [production, reservations, usage] = await Promise.all([
+    admin.from("inv_order_production").select("*").eq("order_id", orderId).maybeSingle(),
+    admin.from("inv_order_material_reservations").select("*, material:inv_materials(id,code,range_name,colour,unit,brand:inv_brands(name),category:inv_categories(name)), order_item:order_items(id,product_name)").eq("order_id", orderId).order("created_at"),
+    admin.from("inv_production_usage").select("*, material:inv_materials(id,code,range_name,colour,unit), order_item:order_items(id,product_name)").eq("order_id", orderId).order("created_at"),
+  ]);
+  if (production.error) fail(production.error, "order production status");
+  if (reservations.error) fail(reservations.error, "order material reservations");
+  if (usage.error) fail(usage.error, "order production usage");
+  return {
+    production: production.data,
+    reservations: (reservations.data ?? []).map(r => ({ ...r, reserved_quantity: num(r.reserved_quantity) })),
+    usage: (usage.data ?? []).map(u => ({ ...u, quantity_used: num(u.quantity_used), quantity_wasted: num(u.quantity_wasted) })),
+  };
 }

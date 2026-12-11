@@ -26,10 +26,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // Usage: everything taken out except stock-count corrections (reported separately as shrinkage).
   const usage = new Map<string, { order: number; other: number; cost: number }>();
   let purchaseSpend = 0;
+  let purchaseCorrections = 0;
   let countLoss = 0;
   for (const mv of movements) {
     const cost = Math.abs(mv.quantity_change) * mv.unit_cost_cents;
     if (mv.reason === "purchase") purchaseSpend += cost;
+    else if (mv.reason === "purchase_correction") purchaseCorrections += mv.quantity_change * mv.unit_cost_cents;
     else if (mv.quantity_change < 0 && mv.reason === "stocktake_correction") countLoss += cost;
     else if (mv.quantity_change < 0) {
       const row = usage.get(mv.material_id) ?? { order: 0, other: 0, cost: 0 };
@@ -68,9 +70,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <button className={btnGhost}>Update</button>
       </form>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Purchases" value={formatRand(purchaseSpend)} hint="Bought in this period" />
-        <Stat label="Materials used" value={formatRand(usageCost)} hint="Cost of stock taken out" />
+        <Stat label="Materials used" value={formatRand(usageCost)} hint="Production and other stock use" />
+        <Stat label="Purchase corrections" value={formatRand(purchaseCorrections)} hint="Edited receipts / invoice lines" />
         <Stat label="Count losses" value={formatRand(countLoss)} hint="Missing at stock counts" />
         <Stat label="Stock value now" value={formatRand(stockValueCents(lots))} hint="Remaining stock at cost" />
       </div>
@@ -79,7 +82,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <Card className="mt-5 overflow-x-auto">
         <h2 className="mb-3 text-lg font-black">Usage and cost by material</h2>
         {usageRows.length ? (
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-160 text-left text-sm">
             <thead className="text-xs uppercase tracking-wider text-neutral-600"><tr>{["Material", "Used on orders", "Wastage & other", "Cost"].map((h) => <th key={h} className="py-2 pr-4">{h}</th>)}</tr></thead>
             <tbody>
               {usageRows.map(({ m, order, other, cost }) => (

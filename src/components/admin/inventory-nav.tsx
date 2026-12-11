@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/admin/inventory/materials", label: "Materials", icon: "◧" },
   { href: "/admin/inventory/stock-in", label: "Stock in", icon: "⬇" },
   { href: "/admin/inventory/purchases", label: "Purchase history", icon: "▣" },
+  { href: "/admin/inventory/bom", label: "Product recipes", icon: "⚒" },
   { href: "/admin/inventory/stock-out", label: "Stock out", icon: "⬆" },
   { href: "/admin/inventory/stocktaking", label: "Stocktaking", icon: "✓" },
   { href: "/admin/inventory/suppliers", label: "Suppliers", icon: "⌂" },
