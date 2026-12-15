@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-context";
 import { brands, palette } from "@/lib/brands";
+import { HOLIDAY_DETAIL_TEXT, isHolidayNoticeActive } from "@/lib/holiday-notice";
 import { getProductThumbnailUrl } from "@/lib/product-images/paths";
 
 function formatRands(cents: number) { return `R${(cents / 100).toFixed(2)}`; }
@@ -196,6 +197,7 @@ export default function CheckoutPage() {
             <div className="mb-5 rounded-2xl border border-black/10 bg-white/60 px-4 py-3">
               <p className="text-xs font-extrabold uppercase tracking-wide">Made-to-order items</p>
               <p className="text-xs text-neutral-600 leading-relaxed mt-1">Funkful Originals take 5–7 working days to complete before packaging and shipping.</p>
+                  {isHolidayNoticeActive() && <p className="text-xs font-bold leading-relaxed mt-2">{HOLIDAY_DETAIL_TEXT}</p>}
             </div>
           )}
           <div className="space-y-4 mb-5">

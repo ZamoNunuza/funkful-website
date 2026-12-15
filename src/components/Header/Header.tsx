@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { brands, navLinks } from "@/lib/brands";
 import { useCart } from "@/lib/cart-context";
 import { useWishlist } from "@/lib/wishlist-context";
+import { HOLIDAY_BANNER_TEXT, isHolidayNoticeActive } from "@/lib/holiday-notice";
 import styles from "./Header.module.css";
 
 export default function Header() {
@@ -17,6 +18,13 @@ export default function Header() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+
+  // Evaluated after mount so server and client markup match.
+  const showHolidayNotice = useSyncExternalStore(
+    () => () => {},
+    isHolidayNoticeActive,
+    () => false,
+  );
 
   // Check whether the authenticated user is an admin.
   useEffect(() => {
@@ -113,6 +121,11 @@ export default function Header() {
 
   return (
     <>
+      {showHolidayNotice && (
+        <div className={styles.holidayBanner} role="status">
+          <Link href="/shipping#holiday">{HOLIDAY_BANNER_TEXT}</Link>
+        </div>
+      )}
       <div className={styles.shipBanner}>
         <span className={styles.shippingMessage}>
           Free standard delivery on orders of R500+

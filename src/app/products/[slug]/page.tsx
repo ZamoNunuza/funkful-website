@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { brands, palette } from "@/lib/brands";
+import { HOLIDAY_DETAIL_TEXT, isHolidayNoticeActive } from "@/lib/holiday-notice";
 import AddToCart from "./add-to-cart";
 import WishlistButton from "@/components/wishlist/WishlistButton";
 import ProductWhatsAppButton from "./ProductWhatsAppButton";
@@ -210,6 +211,9 @@ export default async function ProductPage({
                   This Funkful Original is made after you place your order. Please allow{" "}
                   <strong>5–7 working days</strong> for completion. Personalisation is available where shown.
                 </p>
+                {isHolidayNoticeActive() && (
+                  <p className="mt-2 text-xs font-bold leading-6">{HOLIDAY_DETAIL_TEXT}</p>
+                )}
               </div>
             )}
 

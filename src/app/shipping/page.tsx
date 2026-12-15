@@ -1,6 +1,7 @@
 
 import Link from "next/link";
 import { palette } from "@/lib/brands";
+import { HOLIDAY_CLOSED_LABEL, HOLIDAY_DETAIL_TEXT, HOLIDAY_RESUME_LABEL, isHolidayNoticeActive } from "@/lib/holiday-notice";
 
 const shippingDetails = [
     {
@@ -66,6 +67,23 @@ export default function ShippingPage() {
                 <div className="absolute -right-15 -bottom-25 w-72 h-72 rounded-full border border-black/10 pointer-events-none hidden md:block" />
                 <div className="absolute -right-6.25 -bottom-16.25 w-52 h-52 rounded-full border border-black/10 pointer-events-none hidden md:block" />
             </section>
+
+            {/* Holiday closure notice (auto-hides after production resumes) */}
+            {isHolidayNoticeActive() && (
+                <section id="holiday" className="max-w-7xl mx-auto px-6 sm:px-8 pt-10">
+                    <div className="border-2 border-black px-7 py-7 md:px-12 md:py-9" style={{ background: "var(--gold)" }}>
+                        <p className="text-xs uppercase tracking-[0.3em] font-extrabold mb-3">
+                            Holiday notice
+                        </p>
+                        <h2 className="text-2xl md:text-3xl font-black uppercase leading-tight">
+                            Production paused {HOLIDAY_CLOSED_LABEL} – {HOLIDAY_RESUME_LABEL}
+                        </h2>
+                        <p className="mt-4 max-w-3xl text-sm md:text-base leading-relaxed">
+                            {HOLIDAY_DETAIL_TEXT}
+                        </p>
+                    </div>
+                </section>
+            )}
 
             {/* Free delivery highlight */}
             <section className="max-w-7xl mx-auto px-6 sm:px-8 -mt-1">
