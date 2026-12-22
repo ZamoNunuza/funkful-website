@@ -28,7 +28,7 @@ export default function TermsAndConditionsPage() {
           </h1>
 
           <p className="mt-5 text-base leading-7 text-black/60">
-            Last updated: 6 October 2026
+            Last updated: 22 December 2026
           </p>
         </div>
 
@@ -367,8 +367,7 @@ export default function TermsAndConditionsPage() {
             </p>
 
             <p>
-              Please refer to our Privacy Policy for more information about
-              how personal information is handled.
+              Please refer to our <a href="/privacy-policy" className="underline">Privacy Policy</a> and <a href="/cookie-policy" className="underline">Cookie Policy</a> for more information about personal information and browser storage.
             </p>
           </Section>
 

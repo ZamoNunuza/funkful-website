@@ -7,6 +7,8 @@ import Header from "@/components/Header/Header";
 import Footer from "@/components/Footer/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp/FloatingWhatsApp";
 import SiteProtection from "@/components/SiteProtection";
+import CookieConsent from "@/components/CookieConsent";
+import BackToTop from "@/components/BackToTop";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -44,6 +46,8 @@ export default function RootLayout({
             {children}
             <Footer />
             <FloatingWhatsApp />
+            <CookieConsent />
+            <BackToTop />
           </WishlistProvider>
         </CartProvider>
       </body>

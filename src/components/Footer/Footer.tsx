@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { brands } from "@/lib/brands";
 import FunkfulEmblem from "@/components/FunkfulEmblem";
+import { ManageCookiePreferences } from "@/components/CookieConsent";
 import styles from './Footer.module.css';
 
 const CONTACT = {
@@ -31,6 +32,7 @@ const SUPPORT_LINKS = [
   { label: 'Shipping & Returns', href: '/shipping' },
   { label: 'FAQ', href: '/faq' },
   { label: 'Privacy Policy', href: '/privacy-policy' },
+  { label: 'Cookie Policy', href: '/cookie-policy' },
   { label: 'Terms & Conditions', href: '/terms-and-conditions' },
 ];
 
@@ -123,12 +125,26 @@ export default function Footer() {
                 </div>
             </div>
 
-            <div className={`max-w-[1180px] ${styles.bottom}`}>
+            <div className={`max-w-295 ${styles.bottom}`}>
                 <span className="inline-flex items-center gap-2">
                     <FunkfulEmblem size={18} alt="" />
                     © {new Date().getFullYear()} Funkful (Pty) Ltd. All rights reserved.
                 </span>
-                <span>funkful.co.za</span>
+
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                    <ManageCookiePreferences />
+
+                    <span className="hidden sm:inline text-black/30">|</span>
+
+                    <a
+                        href="https://funkful.co.za"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="transition-opacity hover:opacity-70"
+                    >
+                        funkful.co.za
+                    </a>
+                </div>
             </div>
         </footer>
     );

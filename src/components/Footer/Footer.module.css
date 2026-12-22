@@ -96,6 +96,14 @@
   color: #555555;
 }
 
+.bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
 .logoImg {
   display: block;
   width: 110px;
@@ -125,4 +133,12 @@
     text-align: center;
     gap: 10px;
   }
+}
+
+@media (max-width: 640px) {
+    .bottom {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
 }

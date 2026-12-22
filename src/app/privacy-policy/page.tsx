@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ManageCookiePreferences } from "@/components/CookieConsent";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Funkful",
@@ -601,30 +602,25 @@ const sections = [
     content: (
       <>
         <p>
-          Our website may use cookies and similar technologies.
-        </p>
-
-        <p>Cookies may be used to:</p>
-
-        <ul>
-          <li>Keep the website functioning;</li>
-          <li>Remember certain preferences;</li>
-          <li>Maintain shopping-cart functionality;</li>
-          <li>Support account and authentication functionality;</li>
-          <li>Improve website security;</li>
-          <li>Understand website usage; and</li>
-          <li>Improve our services.</li>
-        </ul>
-
-        <p>
-          Where third-party analytics or similar technologies are used, those
-          providers may process information in accordance with their own terms
-          and privacy policies.
+          Funkful uses essential browser storage and cookies to operate the
+          website, maintain account sessions, protect the service and support
+          shopping-cart functionality. On this version of the website, no
+          third-party analytics provider or advertising pixel is configured.
         </p>
 
         <p>
-          You may be able to control or disable cookies through your browser
-          settings. Disabling certain cookies may affect website functionality.
+          Optional analytics and marketing technologies are not permitted by
+          Funkful&apos;s consent controls unless you actively enable the relevant
+          category. You can review or change your choice at any time using the 
+           <ManageCookiePreferences /> link in the website footer.
+        </p>
+
+        <p>
+          For details about the storage used by the website, the categories in
+          the consent manager and how to change your preferences, please read
+          our <Link href="/cookie-policy"><b>Cookie Policy</b></Link>. Browser settings
+          can also be used to clear or block cookies, although doing so may
+          affect sign-in and other essential website features.
         </p>
       </>
     ),
@@ -860,7 +856,7 @@ export default function PrivacyPolicyPage() {
             </p>
 
             <p className="mt-4 text-sm text-neutral-500">
-              Last updated: 21 September 2026
+              Last updated: 22 December 2026
             </p>
           </div>
         </div>
@@ -931,7 +927,7 @@ export default function PrivacyPolicyPage() {
               <div className="mt-14 border-t border-neutral-200 pt-8">
                 <p className="text-sm leading-6 text-neutral-500">
                   This Privacy Policy was last updated on{" "}
-                  <strong>21 September 2026</strong>.
+                  <strong>22 December 2026</strong>.
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-4 text-sm">
