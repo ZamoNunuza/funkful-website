@@ -54,15 +54,30 @@ export async function GET(request: NextRequest) {
   const firstName = String(user.user_metadata?.first_name ?? "").trim();
   const lastName = String(user.user_metadata?.last_name ?? "").trim();
 
-  const { error: profileError } = await supabase.from("profiles").upsert(
-    {
-      id: user.id,
-      ...(firstName ? { first_name: firstName } : {}),
-      ...(lastName ? { last_name: lastName } : {}),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "id" }
-  );
+  const profileFields = {
+    ...(firstName ? { first_name: firstName } : {}),
+    ...(lastName ? { last_name: lastName } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  const { data: existingProfile, error: lookupError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  let profileError = lookupError;
+  if (!profileError && existingProfile) {
+    const { error } = await supabase
+      .from("profiles")
+      .update(profileFields)
+      .eq("id", user.id);
+    profileError = error;
+  } else if (!profileError) {
+    const { error } = await supabase
+      .from("profiles")
+      .insert({ id: user.id, ...profileFields });
+    profileError = error;
+  }
 
   if (profileError) {
     console.error("Supabase confirmation profile sync failed:", profileError);

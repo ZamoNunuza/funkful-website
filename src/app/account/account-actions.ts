@@ -65,20 +65,36 @@ async function saveDetails(formData: FormData): Promise<FormState> {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("profiles").upsert(
-    {
-      id: user.id,
-      first_name: firstName,
-      last_name: lastName,
-      phone,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "id" }
-  );
+  const profileFields = {
+    first_name: firstName,
+    last_name: lastName,
+    phone,
+    updated_at: new Date().toISOString(),
+  };
 
-  if (error) {
-    console.error("updateDetails failed:", error);
+  // Do not upsert here: an ON CONFLICT upsert can require UPDATE permission on
+  // the immutable profile id. Existing rows are updated by owner; a missing row
+  // can be inserted with the caller's own auth.uid() under the profile policy.
+  const { data: updatedProfile, error: updateError } = await supabase
+    .from("profiles")
+    .update(profileFields)
+    .eq("id", user.id)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError) {
+    console.error("updateDetails failed:", updateError);
     return { error: "We couldn't save your details. Please try again." };
+  }
+
+  if (!updatedProfile) {
+    const { error: insertError } = await supabase
+      .from("profiles")
+      .insert({ id: user.id, ...profileFields });
+    if (insertError) {
+      console.error("updateDetails profile repair failed:", insertError);
+      return { error: "We couldn't save your details. Please try again." };
+    }
   }
 
   // The greeting in the account layout reads the profile, so refresh it too.

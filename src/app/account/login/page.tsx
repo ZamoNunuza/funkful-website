@@ -76,7 +76,7 @@ return (
       <div className="w-full max-w-md">
         <Link href="/" className="flex justify-center mb-8">
           <Image unoptimized
-            src={funkful.logo}
+            src={funkful.emblem}
             alt="Funkful"
             width={130}
             height={30}

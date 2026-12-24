@@ -14,10 +14,12 @@ export default function PaymentStatus({
   orderId,
   initialOrderNumber,
   initiallyPaid,
+  statusToken,
 }: {
   orderId: string;
   initialOrderNumber: string;
   initiallyPaid: boolean;
+  statusToken: string | null;
 }) {
   const { clear } = useCart();
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber);
@@ -41,7 +43,8 @@ export default function PaymentStatus({
     const timer = setInterval(async () => {
       polls += 1;
       try {
-        const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+        const tokenQuery = statusToken ? `?t=${encodeURIComponent(statusToken)}` : "";
+        const res = await fetch(`/api/orders/${orderId}${tokenQuery}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (cancelled) return;
@@ -65,7 +68,7 @@ export default function PaymentStatus({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [orderId, phase]);
+  }, [orderId, phase, statusToken]);
 
   const copy = {
     paid: {

@@ -23,7 +23,7 @@ export interface Brand {
    * Use `logo` for headers, packaging and other branding material. Brands
    * without their own emblem fall back to `logo` via `brandMark()`.
    */
-  emblem?: string;
+  emblem: string;
   /** Brand accent color (hex) — background for cards, badges, etc. */
   accent: string;
   /** Ink/text color that reads well on top of `accent` */
@@ -59,6 +59,7 @@ export const brands: Record<BrandSlug, Brand> = {
     description:
       "A gamified mystery scoop event — five ball colors, five rarities, and every scoop tells you exactly which colors are guaranteed.",
     logo: "/assets/scoopful-logo.webp",
+    emblem: "/assets/scoopful-emblem.webp",
     accent: "#EBC6C2", // blush
     accentInk: "#5b2f2b",
     status: "live",
@@ -72,6 +73,7 @@ export const brands: Record<BrandSlug, Brand> = {
     description:
       "Curated anime-themed mystery boxes and merch. Name's still TBD — join the waitlist to help us reveal it first.",
     logo: "/assets/funkful-logo.webp", // swap once the brand has its own mark
+    emblem: "/assets/anime-box-emblem.webp",
     accent: "#CFC5E8", // lavender
     accentInk: "#241a45",
     status: "coming-soon",
